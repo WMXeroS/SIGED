@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, Loader2 } from 'lucide-react';
 import { sigedApi } from '../api/client';
 import { GestorDashboardBands } from '../components/charts/GestorDashboardBands';
@@ -21,7 +21,6 @@ import {
   type ActivityUpdatePayload,
   type CatalogsMap,
   type DashboardFilters,
-  type ExportHistoryEntry,
   type PointRule,
   type PointRuleUpdate,
   type UserOption,
@@ -33,13 +32,12 @@ export const DashboardPage: React.FC = () => {
   const { user, isGlobalView } = useAuth();
   const [activeTab, setActiveTab] = useState<ActiveTab>('indicadores');
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [showInlineData, setShowInlineData] = useState(false);
+  const isManualScrolling = useRef(false);
 
   const [activities, setActivities] = useState<Activity[]>([]);
   const [userOptions, setUserOptions] = useState<UserOption[]>([]);
   const [catalogs, setCatalogs] = useState<CatalogsMap | null>(null);
   const [pointRules, setPointRules] = useState<PointRule | null>(null);
-  const [exportHistory, setExportHistory] = useState<ExportHistoryEntry[]>([]);
   const [filters, setFilters] = useState<DashboardFilters>(EMPTY_FILTERS);
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
@@ -61,18 +59,16 @@ export const DashboardPage: React.FC = () => {
   const fetchAllData = useCallback(async () => {
     setLoading(true);
     try {
-      const [acts, opts, cats, rules, hist] = await Promise.all([
+      const [acts, opts, cats, rules] = await Promise.all([
         sigedApi.listActivities(),
         sigedApi.getUserOptions(),
         sigedApi.getCatalogs(),
         sigedApi.getPointRules(),
-        sigedApi.listExportHistory(),
       ]);
       setActivities(acts);
       setUserOptions(opts);
       setCatalogs(cats);
       setPointRules(rules);
-      setExportHistory(hist);
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Error cargando datos del servidor.');
     } finally {
@@ -83,6 +79,49 @@ export const DashboardPage: React.FC = () => {
   useEffect(() => {
     void fetchAllData();
   }, [fetchAllData]);
+
+  // 1. Al hacer clic en "Indicadores" o "Desempeño" en el Header
+  const handleSelectTab = useCallback((tab: ActiveTab) => {
+    setActiveTab(tab);
+
+    if (tab === 'desempeno') {
+      isManualScrolling.current = true;
+      setTimeout(() => {
+        document.getElementById('seccion-desempeno')?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'start',
+        });
+        setTimeout(() => {
+          isManualScrolling.current = false;
+        }, 700);
+      }, 60);
+    } else if (tab === 'indicadores') {
+      isManualScrolling.current = true;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      setTimeout(() => {
+        isManualScrolling.current = false;
+      }, 700);
+    }
+  }, []);
+
+  // 2. ScrollSpy: al bajar o subir con el mouse, actualiza el Header automáticamente
+  useEffect(() => {
+    if (activeTab === 'tabla' || activeTab === 'admin') return;
+
+    const handleScroll = () => {
+      if (isManualScrolling.current) return;
+      const el = document.getElementById('seccion-desempeno');
+      if (!el) return;
+
+      const rect = el.getBoundingClientRect();
+      // 140px = altura aproximada del Header fijo + margen superior
+      const nextTab: ActiveTab = rect.top <= 140 ? 'desempeno' : 'indicadores';
+      setActiveTab((prev) => (prev === nextTab ? prev : nextTab));
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, [activeTab]);
 
   const scopedActivities = useMemo(() => {
     if (!user) return [];
@@ -160,11 +199,9 @@ export const DashboardPage: React.FC = () => {
     notify(`Evaluación registrada para actividad #${updatedAct.id}.`);
   };
 
-  const handleExported = async () => {
-    const hist = await sigedApi.listExportHistory();
-    setExportHistory(hist);
-    notify('Reporte Excel generado y registrado en el histórico.');
-  };
+  const handleExported = useCallback(() => {
+    notify('Reporte Excel generado correctamente.');
+  }, [notify]);
 
   if (!user) return null;
 
@@ -174,7 +211,7 @@ export const DashboardPage: React.FC = () => {
     <div className="min-h-screen bg-[#F8FAFC]">
       <Header
         activeTab={activeTab}
-        onSelectTab={setActiveTab}
+        onSelectTab={handleSelectTab}
         filteredCount={filteredActivities.length}
       />
 
@@ -224,10 +261,7 @@ export const DashboardPage: React.FC = () => {
                 }}
                 onOpenPointRules={() => setRulesModalOpen(true)}
                 onOpenExportModal={() => setExportModalOpen(true)}
-                showInlineData={showInlineData}
-                onToggleInlineData={() => setShowInlineData((v) => !v)}
                 pointRules={pointRules}
-                exportHistoryCount={exportHistory.length}
               />
 
               <KpiStrip kpi={kpi} />
@@ -239,31 +273,18 @@ export const DashboardPage: React.FC = () => {
                   onDelete={handleDeleteActivity}
                   onOpenEvaluation={handleOpenEvaluation}
                 />
+              ) : isGlobalView ? (
+                <GlobalDashboardBands
+                  filtered={filteredActivities}
+                  kpi={kpi}
+                  mode={activeTab}
+                />
               ) : (
-                <>
-                  {isGlobalView ? (
-                    <GlobalDashboardBands
-                      filtered={filteredActivities}
-                      kpi={kpi}
-                      mode={activeTab}
-                    />
-                  ) : (
-                    <GestorDashboardBands
-                      filtered={filteredActivities}
-                      kpi={kpi}
-                      weeklyGoalHours={user.weekly_goal_hours}
-                    />
-                  )}
-
-                  {showInlineData && (
-                    <ActivitiesTable
-                      activities={filteredActivities}
-                      onEdit={handleEditActivity}
-                      onDelete={handleDeleteActivity}
-                      onOpenEvaluation={handleOpenEvaluation}
-                    />
-                  )}
-                </>
+                <GestorDashboardBands
+                  filtered={filteredActivities}
+                  kpi={kpi}
+                  weeklyGoalHours={user.weekly_goal_hours}
+                />
               )}
             </>
           )}
@@ -303,7 +324,6 @@ export const DashboardPage: React.FC = () => {
         open={exportModalOpen}
         filters={filters}
         filteredCount={filteredActivities.length}
-        history={exportHistory}
         onClose={() => setExportModalOpen(false)}
         onExported={handleExported}
       />

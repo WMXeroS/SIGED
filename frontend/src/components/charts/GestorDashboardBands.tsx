@@ -140,8 +140,8 @@ export const GestorDashboardBands: React.FC<GestorDashboardBandsProps> = React.m
         </div>
       </section>
 
-      {/* Banda 1B: Balance Personal de Puntos y Prioridad */}
-      <section className="grid grid-cols-1 gap-3 md:grid-cols-2">
+      {/* Banda 1B: Balance Personal de Puntos y Prioridad (Ancla ScrollSpy Desempeño) */}
+      <section id="seccion-desempeno" className="scroll-mt-20 grid grid-cols-1 gap-3 md:grid-cols-2">
         <div className="rounded-xl border border-[#E2E8F0] bg-white p-3.5 shadow-xs">
           <h3 className="text-xs font-bold uppercase tracking-wide text-[#002060]">
             Balance Personal de Puntos

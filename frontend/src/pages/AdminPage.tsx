@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import {
   Check,
   Database,
+  Eye,
+  EyeOff,
   Pencil,
   Plus,
   ShieldCheck,
@@ -63,6 +65,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   const [username, setUsername] = useState('');
   const [usernameTouched, setUsernameTouched] = useState(false);
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [profile, setProfile] = useState<ProfileType>('gestor');
   const [roleName, setRoleName] = useState('Analista 1');
   const [teamName, setTeamName] = useState('Operativo');
@@ -125,6 +128,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     setUsername('');
     setUsernameTouched(false);
     setPassword('');
+    setShowPassword(false);
     setProfile('gestor');
     setRoleName(catalogs?.ROLES?.[0]?.name || 'Analista 1');
     setTeamName(catalogs?.TEAMS?.[0]?.name || 'Operativo');
@@ -141,6 +145,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     setUsername(u.username);
     setUsernameTouched(true);
     setPassword('');
+    setShowPassword(false);
     setProfile(u.profile);
     setRoleName(u.role_name);
     setTeamName(u.team_name);
@@ -520,14 +525,28 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                   <label className="mb-1 block font-semibold text-slate-700">
                     Contraseña {editingUser ? '(dejar vacío para mantener)' : '(obligatoria)'}
                   </label>
-                  <input
-                    type="password"
-                    required={!editingUser}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••"
-                    className="w-full rounded-lg border border-[#E2E8F0] px-3 py-2 focus:border-[#002060] focus:outline-none"
-                  />
+                  <div className="relative">
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      required={!editingUser}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="••••••••"
+                      className="w-full rounded-lg border border-[#E2E8F0] px-3 py-2 pr-9 focus:border-[#002060] focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 transition hover:text-[#002060]"
+                    >
+                      {showPassword ? (
+                        <EyeOff className="h-4 w-4" />
+                      ) : (
+                        <Eye className="h-4 w-4" />
+                      )}
+                    </button>
+                  </div>
                 </div>
 
                 <div>
@@ -772,15 +791,15 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                           <button
                             type="button"
                             onClick={() => setEditingCatItem(null)}
-                            className="rounded border border-[#E2E8F0] px-2 py-1 text-slate-600"
+                            className="inline-flex items-center gap-1 rounded border border-[#E2E8F0] bg-white px-2.5 py-1 font-semibold text-slate-600 hover:bg-slate-50"
                           >
-                            Cancelar
+                            <X className="h-3 w-3" /> Cancelar
                           </button>
                         </div>
                       ) : (
                         <>
                           <div>
-                            <div className="font-bold text-[#0A2540]">{item.name}</div>
+                            <div className="font-semibold text-[#0A2540]">{item.name}</div>
                             {item.description && (
                               <div className="text-[11px] text-slate-500">{item.description}</div>
                             )}
@@ -793,16 +812,16 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                                 setEditCatName(item.name);
                                 setEditCatDesc(item.description || '');
                               }}
-                              className="rounded p-1.5 text-slate-600 hover:bg-blue-50 hover:text-[#002060]"
-                              title="Editar"
+                              className="rounded p-1 text-slate-600 hover:bg-blue-50 hover:text-[#002060]"
+                              title="Editar elemento"
                             >
                               <Pencil className="h-3.5 w-3.5" />
                             </button>
                             <button
                               type="button"
                               onClick={() => handleDeleteCatalogItem(item)}
-                              className="rounded p-1.5 text-slate-500 hover:bg-red-50 hover:text-[#DC2626]"
-                              title="Eliminar"
+                              className="rounded p-1 text-slate-500 hover:bg-red-50 hover:text-[#DC2626]"
+                              title="Eliminar elemento"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>

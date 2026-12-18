@@ -46,6 +46,10 @@ def _auto_fit_columns(ws, max_width: int = 44) -> None:
         ws.column_dimensions[col_letter].width = min(max(max_len + 4, 12), max_width)
 
 
+def _safe_float(val, default: float = 0.0) -> float:
+    return float(val) if val is not None else default
+
+
 def generate_siged_workbook(
     activities: List[Activity],
     users_by_id: Dict[int, User],
@@ -89,9 +93,8 @@ def generate_siged_workbook(
         ("Prioridad", False),
         ("Horas Asig.", False),
         ("Hrs Sem. (Auto)", True),
-        ("Factor P (Auto)", True),
-        ("Fecha Límite", False),
-        ("Entrega Real", False),
+        ("Fecha Inicio", False),
+        ("Fecha Entrega", False),
         ("Días Atraso (Auto)", True),
         ("Días Anticip. (Auto)", True),
         ("Estado (Auto)", True),
@@ -121,34 +124,35 @@ def generate_siged_workbook(
 
     for idx, act in enumerate(activities, start=header_row_idx + 1):
         owner = users_by_id.get(act.user_id)
+        penalty = _safe_float(act.penalty_points)
+        bonus = _safe_float(act.bonus_points)
         row_values = [
             act.id,
             act.record_date.isoformat() if act.record_date else "",
-            act.week_label,
+            act.week_label or "",
             owner.full_name if owner else f"Usuario #{act.user_id}",
             owner.username if owner else "",
             owner.role_name if owner else "",
             owner.team_name if owner else "",
-            act.origin,
-            act.macro_activity,
-            act.description,
-            act.priority,
-            round(act.assigned_hours, 2),
-            round(act.weekly_total_hours, 2),
-            round(act.factor_p, 4),
+            act.origin or "",
+            act.macro_activity or "",
+            act.description or "",
+            act.priority or "",
+            round(_safe_float(act.assigned_hours), 2),
+            round(_safe_float(act.weekly_total_hours), 2),
             act.due_date.isoformat() if act.due_date else "",
             act.actual_delivery.isoformat() if act.actual_delivery else "",
-            act.delay_days,
-            act.early_days,
-            act.status,
-            -round(act.penalty_points, 2) if act.penalty_points > 0 else 0.0,
-            round(act.bonus_points, 2),
-            round(act.net_points, 2),
-            round(act.productivity_score, 2),
-            round(act.quality_score, 2) if act.quality_score is not None else "Pendiente",
-            round(act.timeliness_score, 2) if act.timeliness_score is not None else "Pendiente",
-            round(act.id_base, 2) if act.id_base is not None else "Pendiente",
-            round(act.id_final, 2) if act.id_final is not None else "Pendiente",
+            act.delay_days or 0,
+            act.early_days or 0,
+            act.status or "",
+            -round(penalty, 2) if penalty > 0 else 0.0,
+            round(bonus, 2),
+            round(_safe_float(act.net_points), 2),
+            round(_safe_float(act.productivity_score), 2),
+            round(float(act.quality_score), 2) if act.quality_score is not None else "Pendiente",
+            round(float(act.timeliness_score), 2) if act.timeliness_score is not None else "Pendiente",
+            round(float(act.id_base), 2) if act.id_base is not None else "Pendiente",
+            round(float(act.id_final), 2) if act.id_final is not None else "Pendiente",
             act.latest_justification or "",
         ]
         for col_idx, val in enumerate(row_values, start=1):
@@ -166,7 +170,7 @@ def generate_siged_workbook(
             if col_idx == 11 and val == "Alta":
                 cell.font = RED_FONT
                 cell.fill = RED_FILL
-            elif col_idx == 19:
+            elif col_idx == 18:
                 if val == "Terminado":
                     cell.font = GREEN_FONT
                     cell.fill = GREEN_FILL
@@ -176,15 +180,15 @@ def generate_siged_workbook(
                 elif val == "Retrasado":
                     cell.font = RED_FONT
                     cell.fill = RED_FILL
-            elif col_idx == 27 and isinstance(val, (int, float)):
+            elif col_idx == 26 and isinstance(val, (int, float)):
                 cell.font = GREEN_FONT if val >= 90 else (YELLOW_FONT if val >= 75 else RED_FONT)
 
-            if col_idx in (1, 3, 11, 15, 16, 17, 18, 19):
+            if col_idx in (1, 3, 11, 14, 15, 16, 17, 18):
                 cell.alignment = Alignment(horizontal="center", vertical="center")
             elif isinstance(val, (int, float)):
                 cell.alignment = Alignment(horizontal="right", vertical="center")
             else:
-                cell.alignment = Alignment(horizontal="left", vertical="center", wrap_text=(col_idx in (10, 28)))
+                cell.alignment = Alignment(horizontal="left", vertical="center", wrap_text=(col_idx in (10, 27)))
 
     ws1.freeze_panes = "A5"
     ws1.auto_filter.ref = f"A4:{get_column_letter(len(headers_s1))}{max(header_row_idx, header_row_idx + len(activities))}"
@@ -234,16 +238,16 @@ def generate_siged_workbook(
                     ev.id,
                     act.id,
                     owner.full_name if owner else f"Usuario #{act.user_id}",
-                    act.macro_activity,
-                    act.description,
-                    ev.evaluator_name,
+                    act.macro_activity or "",
+                    act.description or "",
+                    ev.evaluator_name or "",
                     ev.created_at.strftime("%Y-%m-%d %H:%M") if ev.created_at else "",
-                    round(ev.productivity_score_snapshot, 2),
-                    round(ev.quality_score, 2),
-                    round(ev.timeliness_score, 2),
-                    round(ev.id_base_snapshot, 2),
-                    round(ev.bonus_points_snapshot, 2),
-                    round(ev.id_final_snapshot, 2),
+                    round(_safe_float(ev.productivity_score_snapshot), 2),
+                    round(_safe_float(ev.quality_score), 2),
+                    round(_safe_float(ev.timeliness_score), 2),
+                    round(_safe_float(ev.id_base_snapshot), 2),
+                    round(_safe_float(ev.bonus_points_snapshot), 2),
+                    round(_safe_float(ev.id_final_snapshot), 2),
                     ev.justification or "",
                 ]
                 for col_idx, val in enumerate(vals, start=1):
@@ -310,13 +314,13 @@ def generate_siged_workbook(
         for uid, acts in grouped.items():
             owner = users_by_id.get(uid)
             graded = [a for a in acts if a.id_final is not None]
-            avg_prod = sum(a.productivity_score for a in acts) / len(acts)
-            avg_qual = sum(a.quality_score for a in graded) / len(graded) if graded else 0.0
-            avg_time = sum(a.timeliness_score for a in graded) / len(graded) if graded else 0.0
-            avg_id = sum(a.id_final for a in graded) / len(graded) if graded else 0.0
-            total_hours = sum(a.assigned_hours for a in acts)
-            total_bonus = sum(a.bonus_points for a in acts)
-            total_penalty = sum(a.penalty_points for a in acts)
+            avg_prod = sum(_safe_float(a.productivity_score) for a in acts) / len(acts)
+            avg_qual = sum(_safe_float(a.quality_score) for a in graded) / len(graded) if graded else 0.0
+            avg_time = sum(_safe_float(a.timeliness_score) for a in graded) / len(graded) if graded else 0.0
+            avg_id = sum(_safe_float(a.id_final) for a in graded) / len(graded) if graded else 0.0
+            total_hours = sum(_safe_float(a.assigned_hours) for a in acts)
+            total_bonus = sum(_safe_float(a.bonus_points) for a in acts)
+            total_penalty = sum(_safe_float(a.penalty_points) for a in acts)
             ranking_rows.append(
                 {
                     "name": owner.full_name if owner else f"Usuario #{uid}",

@@ -57,41 +57,26 @@ export const GlobalDashboardBands: React.FC<GlobalDashboardBandsProps> = React.m
     [people],
   );
 
-  // Agrupa coordenadas (Calidad, Oportuno) idénticas para renderizar en <2ms con ~3,000 filas
+  // 1 punto por gestor usando sus promedios de Oportuno (X) y Calidad (Y)
   const scatterData = useMemo(() => {
-    const buckets = new Map<
-      string,
-      { x: number; y: number; count: number; idSum: number; sampleName: string; sampleDesc: string }
-    >();
-    for (const a of filtered) {
-      if (a.quality_score === null || a.timeliness_score === null) continue;
-      const x = a.quality_score;
-      const y = a.timeliness_score;
-      const key = `${x}_${y}`;
-      const existing = buckets.get(key);
-      if (existing) {
-        existing.count += 1;
-        existing.idSum += a.id_final ?? 0;
-      } else {
-        buckets.set(key, {
-          x,
-          y,
-          count: 1,
-          idSum: a.id_final ?? 0,
-          sampleName: a.user_full_name,
-          sampleDesc: a.description,
-        });
-      }
-    }
-    return Array.from(buckets.values()).map((b) => ({
-      x: b.x,
-      y: b.y,
-      count: b.count,
-      name: b.count > 1 ? `${b.count} actividades` : b.sampleName,
-      desc: b.count > 1 ? `Incluye: ${b.sampleDesc}` : b.sampleDesc,
-      idFinal: Number((b.idSum / b.count).toFixed(1)),
-    }));
-  }, [filtered]);
+    return people
+      .filter((p) => p.gradedCount > 0)
+      .map((p) => ({
+        name: p.shortName,
+        fullName: p.name,
+        x: Number(p.avgTimeliness.toFixed(2)), // Eje X = Oportuno
+        y: Number(p.avgQuality.toFixed(2)),    // Eje Y = Calidad
+        idFinal: p.avgId,
+        count: p.gradedCount,
+      }));
+  }, [people]);
+
+  // Dominio dinámico: [80, 100] por defecto (si algún gestor baja de 80, se ajusta automáticamente)
+  const scatterDomain = useMemo<[number, number]>(() => {
+    if (scatterData.length === 0) return [80, 100];
+    const minVal = Math.min(...scatterData.map((d) => Math.min(d.x, d.y)));
+    return [minVal < 80 ? Math.max(0, Math.floor(minVal / 5) * 5) : 80, 100];
+  }, [scatterData]);
 
   const dynamicHeight = (count: number) => Math.max(190, count * 34);
 
@@ -120,8 +105,10 @@ export const GlobalDashboardBands: React.FC<GlobalDashboardBandsProps> = React.m
         </div>
       </section>
 
-      {/* Banda 1B: Ranking Completo en carrusel horizontal */}
-      <GestorRankingCarousel people={people} />
+            {/* Banda 1B: Ranking Completo en carrusel horizontal */}
+      <div id="seccion-desempeno" className="scroll-mt-20">
+        <GestorRankingCarousel people={people} />
+      </div>
 
       {/* Banda 2 (3 cols): Productividad por Persona, Promedio ID por Persona, Estado Donut */}
       <section className="grid grid-cols-1 gap-3 lg:grid-cols-3">
@@ -275,36 +262,49 @@ export const GlobalDashboardBands: React.FC<GlobalDashboardBandsProps> = React.m
 
       {/* Banda 3 (3 cols): Calidad vs Oportuno, Horas por Persona, Horas por Equipo */}
       <section className="grid grid-cols-1 gap-3 lg:grid-cols-3">
-        {/* Calidad vs Oportuno ScatterChart */}
+        {/* Calidad vs Oportuno ScatterChart (por Gestor) */}
         <div className="rounded-xl border border-[#E2E8F0] bg-white p-3.5 shadow-xs">
           <h3 className="text-xs font-bold uppercase tracking-wide text-[#002060]">
             Calidad vs Oportuno
           </h3>
           <p className="mb-2 text-[11px] text-slate-500">
-            Dispersión de entregas calificadas (guías en 85 y 90)
+            Promedio por gestor (guías en 85 y 90)
           </p>
-          <div className="h-52 w-full">
+          <div className="h-56 w-full">
             {scatterData.length === 0 ? (
               <EmptyChart />
             ) : (
               <ResponsiveContainer width="100%" height="100%">
-                <ScatterChart margin={{ top: 10, right: 14, left: -16, bottom: 6 }}>
+                <ScatterChart margin={{ top: 18, right: 18, left: -10, bottom: 14 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                   <XAxis
                     type="number"
                     dataKey="x"
-                    name="Calidad"
-                    domain={[50, 100]}
+                    name="Oportuno"
+                    domain={scatterDomain}
                     tick={{ fontSize: 10, fill: '#475569', fontFamily: 'JetBrains Mono' }}
+                    label={{
+                      value: 'OPORTUNO',
+                      position: 'insideBottom',
+                      offset: -8,
+                      style: { fontSize: 9, fill: '#002060', fontWeight: 700 },
+                    }}
                   />
                   <YAxis
                     type="number"
                     dataKey="y"
-                    name="Oportuno"
-                    domain={[50, 100]}
+                    name="Calidad"
+                    domain={scatterDomain}
                     tick={{ fontSize: 10, fill: '#475569', fontFamily: 'JetBrains Mono' }}
+                    label={{
+                      value: 'CALIDAD',
+                      angle: -90,
+                      position: 'insideLeft',
+                      offset: 18,
+                      style: { fontSize: 9, fill: '#002060', fontWeight: 700 },
+                    }}
                   />
-                  <ZAxis range={[45, 45]} />
+                  <ZAxis range={[55, 55]} />
                   <ReferenceLine x={85} stroke="#A16207" strokeDasharray="3 3" />
                   <ReferenceLine y={85} stroke="#A16207" strokeDasharray="3 3" />
                   <ReferenceLine x={90} stroke="#4D8B1F" strokeDasharray="4 4" />
@@ -314,26 +314,40 @@ export const GlobalDashboardBands: React.FC<GlobalDashboardBandsProps> = React.m
                     content={({ payload }) => {
                       if (!payload || !payload.length) return null;
                       const pt = payload[0].payload as {
-                        name: string;
-                        desc: string;
+                        fullName: string;
                         x: number;
                         y: number;
                         idFinal: number;
+                        count: number;
                       };
                       return (
                         <div className="max-w-[220px] rounded-lg border border-[#E2E8F0] bg-white p-2 text-[11px] shadow-md">
-                          <div className="font-bold text-[#002060]">{pt.name}</div>
-                          <div className="truncate text-[10px] text-slate-500">{pt.desc}</div>
+                          <div className="font-bold text-[#002060]">{pt.fullName}</div>
+                          <div className="text-[10px] text-slate-500">
+                            {pt.count} actividades calificadas
+                          </div>
                           <div className="font-num mt-1 flex gap-2 text-[10px] font-semibold">
-                            <span>Cal: {pt.x}</span>
-                            <span>Opo: {pt.y}</span>
+                            <span>Opo: {pt.x.toFixed(1)}</span>
+                            <span>Cal: {pt.y.toFixed(1)}</span>
                             <span className="text-[#002060]">ID: {pt.idFinal.toFixed(1)}</span>
                           </div>
                         </div>
                       );
                     }}
                   />
-                  <Scatter data={scatterData} fill="#002060" fillOpacity={0.8} isAnimationActive={false} />
+                  <Scatter
+                    data={scatterData}
+                    fill="#002060"
+                    fillOpacity={0.9}
+                    isAnimationActive={false}
+                  >
+                    <LabelList
+                      dataKey="name"
+                      position="top"
+                      offset={6}
+                      style={{ fontSize: 10, fill: '#002060', fontWeight: 700 }}
+                    />
+                  </Scatter>
                 </ScatterChart>
               </ResponsiveContainer>
             )}
@@ -458,35 +472,29 @@ export const GlobalDashboardBands: React.FC<GlobalDashboardBandsProps> = React.m
                   <th className="px-3 py-2 text-right font-semibold">Calidad</th>
                   <th className="px-3 py-2 text-right font-semibold">Oportuno</th>
                   <th className="px-3 py-2 text-right font-semibold">Bono / Pen.</th>
-                  <th className="rounded-tr-lg px-3 py-2 text-right font-semibold">ID Final</th>
+                  <th className="rounded-tr-lg px-3 py-2 text-right font-semibold">ID Prom.</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E2E8F0]">
                 {people.map((p, idx) => (
                   <tr key={p.userId} className="hover:bg-slate-50">
-                    <td className="font-num px-3 py-2 font-bold text-slate-500">{idx + 1}</td>
-                    <td className="px-3 py-2 font-semibold text-[#0A2540]">{p.name}</td>
+                    <td className="font-num px-3 py-2 font-semibold text-slate-500">{idx + 1}</td>
+                    <td className="px-3 py-2 font-semibold text-[#002060]">{p.name}</td>
                     <td className="px-3 py-2 text-slate-600">
-                      {p.role} • {p.team}
+                      {p.role} · {p.team}
                     </td>
                     <td className="font-num px-3 py-2 text-right">{p.activities}</td>
                     <td className="font-num px-3 py-2 text-right">{p.totalHours.toFixed(1)}h</td>
-                    <td className="font-num px-3 py-2 text-right font-semibold text-[#002060]">
-                      {p.avgProductivity.toFixed(1)}
-                    </td>
+                    <td className="font-num px-3 py-2 text-right">{p.avgProductivity.toFixed(1)}</td>
+                    <td className="font-num px-3 py-2 text-right">{p.avgQuality.toFixed(1)}</td>
+                    <td className="font-num px-3 py-2 text-right">{p.avgTimeliness.toFixed(1)}</td>
                     <td className="font-num px-3 py-2 text-right">
-                      {p.gradedCount > 0 ? p.avgQuality.toFixed(1) : '—'}
-                    </td>
-                    <td className="font-num px-3 py-2 text-right">
-                      {p.gradedCount > 0 ? p.avgTimeliness.toFixed(1) : '—'}
-                    </td>
-                    <td className="font-num px-3 py-2 text-right">
-                      <span className="text-[#4D8B1F]">+{p.bonusPoints.toFixed(0)}</span>
+                      <span className="text-[#4D8B1F]">+{p.bonusPoints}</span>
                       <span className="mx-1 text-slate-300">/</span>
-                      <span className="text-[#DC2626]">−{p.penaltyPoints.toFixed(0)}</span>
+                      <span className="text-[#DC2626]">-{p.penaltyPoints}</span>
                     </td>
-                    <td className="font-num px-3 py-2 text-right font-extrabold text-[#002060]">
-                      {p.gradedCount > 0 ? p.avgId.toFixed(1) : '—'}
+                    <td className="font-num px-3 py-2 text-right font-bold text-[#002060]">
+                      {p.avgId.toFixed(2)}
                     </td>
                   </tr>
                 ))}
@@ -500,7 +508,7 @@ export const GlobalDashboardBands: React.FC<GlobalDashboardBandsProps> = React.m
 });
 
 const EmptyChart: React.FC = () => (
-  <div className="flex h-40 items-center justify-center text-xs text-slate-400">
-    Sin registros para los filtros activos.
+  <div className="flex h-full min-h-[120px] items-center justify-center rounded-lg border border-dashed border-[#E2E8F0] bg-[#F8FAFC] text-xs text-slate-400">
+    Sin datos para los filtros seleccionados
   </div>
 );

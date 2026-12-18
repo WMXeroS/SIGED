@@ -129,7 +129,7 @@ const ActivitiesTableInner: React.FC<ActivitiesTableProps> = ({
         ),
       }),
       colHelper.accessor('macro_activity', {
-        header: 'Macro-Actividad / Detalle',
+        header: 'Actividad / Asignación', 
         cell: (info) => {
           const row = info.row.original;
           return (
@@ -145,7 +145,7 @@ const ActivitiesTableInner: React.FC<ActivitiesTableProps> = ({
         },
       }),
       colHelper.accessor('assigned_hours', {
-        header: 'Hrs',
+        header: 'Hrs Asig',
         cell: (info) => (
           <span className="font-num font-semibold text-slate-800">
             {info.getValue().toFixed(1)}
@@ -161,17 +161,8 @@ const ActivitiesTableInner: React.FC<ActivitiesTableProps> = ({
           </span>
         ),
       }),
-      colHelper.accessor('factor_p', {
-        header: () => <CalcHeader label="Factor P" />,
-        meta: { calculated: true },
-        cell: (info) => (
-          <span className="font-num text-[11px] text-slate-700">
-            {info.getValue().toFixed(2)}
-          </span>
-        ),
-      }),
       colHelper.accessor('due_date', {
-        header: 'Límite / Entrega',
+        header: 'Inicio  / Entrega',
         cell: (info) => {
           const row = info.row.original;
           if (!row.due_date && !row.actual_delivery) {
@@ -179,7 +170,7 @@ const ActivitiesTableInner: React.FC<ActivitiesTableProps> = ({
           }
           return (
             <div className="font-num whitespace-nowrap text-[10px] leading-tight">
-              <div className="text-slate-700">Lím: {row.due_date || '—'}</div>
+              <div className="text-slate-700">Ini: {row.due_date || '—'}</div>
               <div className={row.actual_delivery ? 'text-[#4D8B1F]' : 'text-slate-400'}>
                 Ent: {row.actual_delivery || '—'}
               </div>
@@ -218,35 +209,7 @@ const ActivitiesTableInner: React.FC<ActivitiesTableProps> = ({
           );
         },
       }),
-      colHelper.accessor('net_points', {
-        header: () => <CalcHeader label="Puntos" />,
-        meta: { calculated: true },
-        cell: (info) => {
-          const row = info.row.original;
-          return (
-            <div className="font-num whitespace-nowrap text-[11px] leading-tight">
-              {row.bonus_points > 0 && (
-                <div className="font-bold text-[#4D8B1F]">+{row.bonus_points.toFixed(0)}</div>
-              )}
-              {row.penalty_points > 0 && (
-                <div className="font-bold text-[#DC2626]">−{row.penalty_points.toFixed(0)}</div>
-              )}
-              {row.bonus_points === 0 && row.penalty_points === 0 && (
-                <span className="text-slate-400">0</span>
-              )}
-            </div>
-          );
-        },
-      }),
-      colHelper.accessor('productivity_score', {
-        header: () => <CalcHeader label="Prod." />,
-        meta: { calculated: true },
-        cell: (info) => (
-          <span className="font-num font-bold text-[#002060]">
-            {info.getValue().toFixed(1)}
-          </span>
-        ),
-      }),
+      // 1. Calidad / Oportuno
       colHelper.accessor('quality_score', {
         header: 'Cal. / Opo.',
         cell: (info) => {
@@ -267,20 +230,19 @@ const ActivitiesTableInner: React.FC<ActivitiesTableProps> = ({
           );
         },
       }),
-      colHelper.accessor('id_base', {
-        header: () => <CalcHeader label="ID Base" />,
+      // 2. Productividad
+      colHelper.accessor('productivity_score', {
+        header: () => <CalcHeader label="Prod." />,
         meta: { calculated: true },
-        cell: (info) => {
-          const val = info.getValue();
-          return (
-            <span className="font-num text-[11px] font-semibold text-slate-700">
-              {val !== null ? val.toFixed(1) : '—'}
-            </span>
-          );
-        },
+        cell: (info) => (
+          <span className="font-num font-bold text-[#002060]">
+            {info.getValue().toFixed(1)}
+          </span>
+        ),
       }),
+      // 3. ID
       colHelper.accessor('id_final', {
-        header: () => <CalcHeader label="ID Final" />,
+        header: () => <CalcHeader label="ID" />,
         meta: { calculated: true },
         cell: (info) => {
           const val = info.getValue();
@@ -292,6 +254,28 @@ const ActivitiesTableInner: React.FC<ActivitiesTableProps> = ({
           );
         },
       }),
+      // 4. Puntos
+      colHelper.accessor('net_points', {
+        header: () => <CalcHeader label="Puntos" />,
+        meta: { calculated: true },
+        cell: (info) => {
+          const row = info.row.original;
+          return (
+            <div className="font-num whitespace-nowrap text-[11px] leading-tight">
+              {row.bonus_points > 0 && (
+                <div className="font-bold text-[#4D8B1F]">+{row.bonus_points.toFixed(0)}</div>
+              )}
+              {row.penalty_points > 0 && (
+                <div className="font-bold text-[#DC2626]">−{row.penalty_points.toFixed(0)}</div>
+              )}
+              {row.bonus_points === 0 && row.penalty_points === 0 && (
+                <span className="text-slate-400">0</span>
+              )}
+            </div>
+          );
+        },
+      }),
+      // 5. Nota
       colHelper.display({
         id: 'nota',
         header: 'Nota',
@@ -331,6 +315,7 @@ const ActivitiesTableInner: React.FC<ActivitiesTableProps> = ({
           );
         },
       }),
+      // 6. Acciones
       colHelper.display({
         id: 'acciones',
         header: 'Acciones',

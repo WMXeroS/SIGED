@@ -1,8 +1,6 @@
 import React from 'react';
 import {
   Download,
-  Eye,
-  EyeOff,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
@@ -17,10 +15,7 @@ interface ActionBarProps {
   onOpenNewActivity: () => void;
   onOpenPointRules: () => void;
   onOpenExportModal: () => void;
-  showInlineData: boolean;
-  onToggleInlineData: () => void;
   pointRules: PointRule | null;
-  exportHistoryCount: number;
 }
 
 export const ActionBar: React.FC<ActionBarProps> = ({
@@ -29,10 +24,7 @@ export const ActionBar: React.FC<ActionBarProps> = ({
   onOpenNewActivity,
   onOpenPointRules,
   onOpenExportModal,
-  showInlineData,
-  onToggleInlineData,
   pointRules,
-  exportHistoryCount,
 }) => {
   const { hasPermission, isGlobalView, user } = useAuth();
   const canCreate = hasPermission('createActivities');
@@ -112,34 +104,9 @@ export const ActionBar: React.FC<ActionBarProps> = ({
             className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#002060] transition hover:border-[#002060] hover:bg-blue-50/40"
           >
             <Download className="h-3.5 w-3.5" />
-            <span>Exportar / Histórico</span>
-            <span className="font-num rounded-full bg-[#002060] px-1.5 py-0.5 text-[10px] font-bold text-white">
-              {exportHistoryCount}
-            </span>
+            <span>Exportar Excel</span>
           </button>
         )}
-
-        <button
-          type="button"
-          onClick={onToggleInlineData}
-          className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
-            showInlineData
-              ? 'border-[#002060] bg-[#002060] text-white'
-              : 'border-[#E2E8F0] bg-white text-slate-700 hover:bg-slate-50'
-          }`}
-        >
-          {showInlineData ? (
-            <>
-              <EyeOff className="h-3.5 w-3.5" />
-              <span>Ocultar Data</span>
-            </>
-          ) : (
-            <>
-              <Eye className="h-3.5 w-3.5" />
-              <span>Mostrar Data</span>
-            </>
-          )}
-        </button>
       </div>
     </div>
   );

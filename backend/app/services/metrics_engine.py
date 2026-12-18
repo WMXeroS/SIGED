@@ -47,7 +47,6 @@ def compute_evaluation_preview(
 ) -> Dict[str, float]:
     """Calcula ID Base, bonificación y ID Final al instante para una evaluación."""
     if is_historical:
-        # Fórmula exacta del Excel Panel de Control: 0.40*Calidad + 0.30*Oportuno + 0.30*Productividad
         id_base = round(
             clamp(
                 0.0,
@@ -86,10 +85,13 @@ def recalculate_activities(
     Recalcula las métricas de actividades en la base de datos:
     - Para registros históricos migrados del Excel (`due_date is None` / `is_historical_import=True`):
       * Respeta el Estado original (`Terminado`/`Retrasado`), sin atrasos ni bonos ficticios (`penalty=0`, `bonus=0`).
-      * Aplica la fórmula semanal del Excel: MIN(PROMEDIO(Factor P semanal) * cantidad_sem, 1.0) * 100 (= 100.0 en semanas con carga).
-      * Calcula ID = 0.30*Productividad + 0.40*Calidad + 0.30*Oportuno (replicando exactamente el Excel).
-    - Para nuevas actividades creadas en SIGED (`due_date is not None`):
-      * Aplica cálculo completo de plazos, estado automático, penalizaciones por atraso, bonificaciones por anticipación (umbral 85) e ID Final.
+      * Aplica la fórmula semanal del Excel: MIN(PROMEDIO(Factor P semanal) * cantidad_sem, 1.0) * 100.
+      * Calcula ID = 0.30*Productividad + 0.40*Calidad + 0.30*Oportuno.
+    - Para nuevas actividades creadas en SIGED (`due_date` = Fecha de Inicio, `actual_delivery` = Fecha de Entrega):
+      * Si `actual_delivery` > `due_date` -> estado "Retrasado", con `delay_days` y penalización por atraso.
+      * Si `actual_delivery` <= `due_date` y `actual_delivery` <= hoy -> estado "Terminado".
+      * Si `actual_delivery` es futura (<= `due_date`) -> estado "En Proceso".
+      * Si no tiene `actual_delivery`: "Retrasado" si hoy > `due_date`, si no "En Proceso".
     """
     rules = get_or_create_point_rules(db)
     today = reference_today or date.today()
@@ -149,7 +151,6 @@ def recalculate_activities(
                 act.bonus_points = 0.0
                 act.net_points = 0.0
                 act.productivity_score = round(clamp(0.0, 100.0, hist_base_prod), 2)
-                # Respeta el Estado importado ("Terminado" / "Retrasado")
                 if not act.status:
                     act.status = "Terminado"
                 q = float(act.quality_score) if act.quality_score is not None else 0.0
@@ -161,22 +162,24 @@ def recalculate_activities(
                 act.id_final = act.id_base
                 continue
 
-            # Actividad moderna creada en SIGED con due_date definido
+            # Actividad moderna: due_date = Fecha de Inicio, actual_delivery = Fecha de Entrega
             act.factor_p = round(float(act.assigned_hours or 0.0) / weekly_goal, 4)
-            ref_delivery = act.actual_delivery if act.actual_delivery is not None else today
-            act.delay_days = max(0, (ref_delivery - act.due_date).days)
-            act.early_days = (
-                max(0, (act.due_date - act.actual_delivery).days)
-                if act.actual_delivery is not None
-                else 0
-            )
 
-            if act.delay_days > 0:
-                act.status = "Retrasado"
-            elif act.actual_delivery is not None:
-                act.status = "Terminado"
+            if act.actual_delivery is not None:
+                diff = (act.actual_delivery - act.due_date).days
+                act.delay_days = max(0, diff)
+                act.early_days = max(0, -diff)
+
+                if act.delay_days > 0:
+                    act.status = "Retrasado"
+                elif act.actual_delivery <= today:
+                    act.status = "Terminado"
+                else:
+                    act.status = "En Proceso"
             else:
-                act.status = "En Proceso"
+                act.delay_days = max(0, (today - act.due_date).days)
+                act.early_days = 0
+                act.status = "Retrasado" if act.delay_days > 0 else "En Proceso"
 
             act.penalty_points = round(
                 min(act.delay_days * rules.penalizacion_dia_puntos, rules.penalizacion_max_puntos),

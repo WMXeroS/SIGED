@@ -251,7 +251,7 @@ export const ActivityModal: React.FC<ActivityModalProps> = ({
 
             <div>
               <label className="mb-1 flex items-center gap-1 font-semibold text-slate-700">
-                <span>Fecha Compromiso (Límite)</span>
+                <span>Fecha de Inicio</span>
                 {isEditing && !canEditDue && <Lock className="h-3 w-3 text-slate-400" />}
               </label>
               <input
@@ -266,7 +266,7 @@ export const ActivityModal: React.FC<ActivityModalProps> = ({
 
             <div>
               <label className="mb-1 block font-semibold text-slate-700">
-                Fecha Entrega Real (Opcional)
+                Fecha de Entrega
               </label>
               <input
                 type="date"
@@ -279,7 +279,7 @@ export const ActivityModal: React.FC<ActivityModalProps> = ({
 
           <div>
             <label className="mb-1 block font-semibold text-slate-700">
-              Descripción de la Actividad
+              Asignación
             </label>
             <textarea
               required
