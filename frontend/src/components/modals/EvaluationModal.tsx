@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Award, History, Lock, X } from 'lucide-react';
+import { Award, Lock, X } from 'lucide-react';
 import { sigedApi } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
-import type { Activity, EvaluationEntry, PointRule } from '../../types/siged';
+import type { Activity, PointRule } from '../../types/siged';
 
 interface EvaluationModalProps {
   open: boolean;
@@ -25,8 +25,6 @@ export const EvaluationModal: React.FC<EvaluationModalProps> = ({
   const [quality, setQuality] = useState('90');
   const [timeliness, setTimeliness] = useState('90');
   const [justification, setJustification] = useState('');
-  const [history, setHistory] = useState<EvaluationEntry[]>([]);
-  const [loadingHist, setLoadingHist] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -36,12 +34,6 @@ export const EvaluationModal: React.FC<EvaluationModalProps> = ({
     setQuality(String(activity.quality_score ?? 90));
     setTimeliness(String(activity.timeliness_score ?? 90));
     setJustification(activity.latest_justification || '');
-    setLoadingHist(true);
-    sigedApi
-      .listEvaluations(activity.id)
-      .then((rows) => setHistory(rows))
-      .catch(() => setHistory([]))
-      .finally(() => setLoadingHist(false));
   }, [open, activity]);
 
   const preview = useMemo(() => {
@@ -84,7 +76,6 @@ export const EvaluationModal: React.FC<EvaluationModalProps> = ({
         timeliness_score: t,
         justification: justification.trim(),
       });
-      setHistory((prev) => [res.evaluation, ...prev]);
       onGraded(res.activity);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error al registrar la evaluación.');
@@ -101,7 +92,7 @@ export const EvaluationModal: React.FC<EvaluationModalProps> = ({
             <Award className="h-4 w-4 text-blue-200" />
             <div>
               <h2 className="text-sm font-bold">
-                {canGrade ? 'Evaluar Actividad' : 'Historial de Evaluación'} — #{activity.id}
+                {canGrade ? 'Evaluar Actividad' : 'Detalle de Evaluación'} — #{activity.id}
               </h2>
               <p className="text-[11px] text-blue-200">
                 {activity.user_full_name} • {activity.macro_activity} ({activity.week_label})
@@ -237,7 +228,7 @@ export const EvaluationModal: React.FC<EvaluationModalProps> = ({
                   maxLength={600}
                   value={justification}
                   onChange={(e) => setJustification(e.target.value)}
-                  placeholder="Sustente la calificación otorgada (se guardará en el historial inmutable)..."
+                  placeholder="Sustente la calificación otorgada..."
                   className="w-full rounded-lg border border-[#E2E8F0] p-2.5 focus:border-[#002060] focus:outline-none"
                 />
               </div>
@@ -253,64 +244,6 @@ export const EvaluationModal: React.FC<EvaluationModalProps> = ({
               </div>
             </form>
           )}
-
-          {/* Historial inmutable */}
-          <div>
-            <div className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#002060]">
-              <History className="h-3.5 w-3.5" />
-              <span>Historial Inmutable de Evaluaciones ({history.length})</span>
-            </div>
-            {loadingHist ? (
-              <p className="py-4 text-center text-slate-400">Cargando historial...</p>
-            ) : history.length === 0 ? (
-              <p className="rounded-lg border border-dashed border-[#E2E8F0] py-5 text-center text-slate-400">
-                Aún no se han registrado evaluaciones para esta actividad.
-              </p>
-            ) : (
-              <div className="space-y-2">
-                {history.map((ev) => (
-                  <div
-                    key={ev.id}
-                    className="rounded-lg border border-[#E2E8F0] bg-white p-3 shadow-2xs"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-bold text-[#0A2540]">{ev.evaluator_name}</span>
-                      <span className="font-num text-[10px] text-slate-400">
-                        {new Date(ev.created_at).toLocaleString('es-CO')}
-                      </span>
-                    </div>
-                    <div className="font-num mt-1.5 flex flex-wrap gap-2 text-[11px]">
-                      <span className="rounded bg-slate-100 px-1.5 py-0.5">
-                        Prod: <strong>{ev.productivity_score_snapshot.toFixed(1)}</strong>
-                      </span>
-                      <span className="rounded bg-slate-100 px-1.5 py-0.5">
-                        Cal: <strong>{ev.quality_score.toFixed(1)}</strong>
-                      </span>
-                      <span className="rounded bg-slate-100 px-1.5 py-0.5">
-                        Opo: <strong>{ev.timeliness_score.toFixed(1)}</strong>
-                      </span>
-                      <span className="rounded bg-blue-50 px-1.5 py-0.5 font-bold text-[#002060]">
-                        ID Base: {ev.id_base_snapshot.toFixed(1)}
-                      </span>
-                      {ev.bonus_points_snapshot > 0 && (
-                        <span className="rounded bg-[#EAF7DC] px-1.5 py-0.5 font-bold text-[#4D8B1F]">
-                          +{ev.bonus_points_snapshot.toFixed(1)} bono
-                        </span>
-                      )}
-                      <span className="rounded bg-[#002060] px-1.5 py-0.5 font-bold text-white">
-                        ID Final: {ev.id_final_snapshot.toFixed(1)}
-                      </span>
-                    </div>
-                    {ev.justification && (
-                      <p className="mt-2 border-l-2 border-[#002060]/30 pl-2.5 text-[11px] italic text-slate-600">
-                        “{ev.justification}”
-                      </p>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
         </div>
       </div>
     </div>

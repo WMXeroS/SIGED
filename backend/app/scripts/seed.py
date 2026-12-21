@@ -61,6 +61,7 @@ def seed_database(db: Session, force: bool = False) -> bool:
     # 3. Únicamente las 3 cuentas administrativas (excluidas de rankings y gráficas de gestores)
     staff_users_spec = [
         ("Administrador SIGED", "admin", "admin123", "admin", "Administrador", "Estratégico", 40.0),
+        ("Administrador 2", "admin2", "admin123", "admin", "Administrador", "Estratégico", 40.0),
         ("Subdirectora RO", "subdirectora", "siged123", "subdirectora", "Experto", "Estratégico", 40.0),
         ("Director RO", "director", "siged123", "director", "Especialista", "Estratégico", 40.0),
     ]

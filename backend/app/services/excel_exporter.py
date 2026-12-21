@@ -195,31 +195,32 @@ def generate_siged_workbook(
     _auto_fit_columns(ws1)
 
     # =========================================================================
-    # HOJA 2: NOTAS Y RETROALIMENTACIÓN (OPCIONAL)
+    # HOJA 2: RESUMEN POR EQUIPO Y MACRO-ACTIVIDAD (OPCIONAL)
     # =========================================================================
     if include_evaluations_sheet:
-        sheets_included.append("Notas y Retroalimentación")
-        ws2 = wb.create_sheet(title="Notas y Retroalimentación")
-        ws2["A1"] = "SIGED — HISTORIAL INMUTABLE DE EVALUACIONES Y JUSTIFICACIONES"
+        sheets_included.append("Resumen Macro-Actividades")
+        ws2 = wb.create_sheet(title="Resumen Macro-Actividades")
+        ws2["A1"] = "SIGED — RESUMEN POR EQUIPO Y MACRO-ACTIVIDAD"
         ws2["A1"].font = TITLE_FONT
         ws2["A2"] = f"Generado: {now_str} | Nota de corte: {cutoff_note or 'Sin nota'}"
         ws2["A2"].font = SUBTITLE_FONT
 
         headers_s2 = [
-            "ID Evaluación",
-            "ID Actividad",
-            "Gestor",
+            "Equipo",
+            "Origen",
             "Macro-Actividad",
-            "Descripción Actividad",
-            "Evaluador",
-            "Fecha Evaluación",
-            "Productividad (Snap)",
-            "Calidad",
-            "Oportuno",
-            "ID Base (Snap)",
-            "Bono (Snap)",
-            "ID Final (Snap)",
-            "Justificación / Retroalimentación",
+            "Total Actividades",
+            "Terminadas",
+            "En Proceso",
+            "Retrasadas",
+            "Horas Totales",
+            "Prom. Productividad",
+            "Prom. Calidad",
+            "Prom. Oportuno",
+            "Bonificaciones (+)",
+            "Penalizaciones (-)",
+            "ID Promedio Final",
+            "Nivel Desempeño",
         ]
         for col_idx, title in enumerate(headers_s2, start=1):
             c = ws2.cell(row=4, column=col_idx, value=title)
@@ -227,43 +228,77 @@ def generate_siged_workbook(
             c.font = HEADER_FONT
             c.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
             c.border = THIN_BORDER
-        ws2.row_dimensions[4].height = 26
+        ws2.row_dimensions[4].height = 28
 
-        row_ptr = 5
+        grouped_macro: Dict[Tuple[str, str, str], List[Activity]] = defaultdict(list)
         for act in activities:
             owner = users_by_id.get(act.user_id)
-            evals = evaluations_by_activity.get(act.id, [])
-            for ev in evals:
-                vals = [
-                    ev.id,
-                    act.id,
-                    owner.full_name if owner else f"Usuario #{act.user_id}",
-                    act.macro_activity or "",
-                    act.description or "",
-                    ev.evaluator_name or "",
-                    ev.created_at.strftime("%Y-%m-%d %H:%M") if ev.created_at else "",
-                    round(_safe_float(ev.productivity_score_snapshot), 2),
-                    round(_safe_float(ev.quality_score), 2),
-                    round(_safe_float(ev.timeliness_score), 2),
-                    round(_safe_float(ev.id_base_snapshot), 2),
-                    round(_safe_float(ev.bonus_points_snapshot), 2),
-                    round(_safe_float(ev.id_final_snapshot), 2),
-                    ev.justification or "",
-                ]
-                for col_idx, val in enumerate(vals, start=1):
-                    c = ws2.cell(row=row_ptr, column=col_idx, value=val)
-                    c.font = BODY_FONT
-                    c.border = THIN_BORDER
-                    if col_idx in (8, 11, 12, 13):
-                        c.fill = CALC_GRAY_FILL
-                    elif row_ptr % 2 == 1:
-                        c.fill = ZEBRA_FILL
-                    c.alignment = Alignment(
-                        horizontal="right" if isinstance(val, (int, float)) else "left",
-                        vertical="center",
-                        wrap_text=(col_idx in (5, 14)),
-                    )
-                row_ptr += 1
+            team = owner.team_name if owner else "Sin equipo"
+            key = (team, act.origin or "Sin origen", act.macro_activity or "NA")
+            grouped_macro[key].append(act)
+
+        row_ptr = 5
+        for (team, origin, macro), acts in sorted(grouped_macro.items()):
+            graded = [a for a in acts if a.id_final is not None]
+            done_cnt = sum(1 for a in acts if a.status == "Terminado")
+            prog_cnt = sum(1 for a in acts if a.status == "En Proceso")
+            late_cnt = sum(1 for a in acts if a.status == "Retrasado")
+            total_hours = sum(_safe_float(a.assigned_hours) for a in acts)
+            avg_prod = sum(_safe_float(a.productivity_score) for a in acts) / len(acts)
+            avg_qual = sum(_safe_float(a.quality_score) for a in graded) / len(graded) if graded else 0.0
+            avg_time = sum(_safe_float(a.timeliness_score) for a in graded) / len(graded) if graded else 0.0
+            avg_id = sum(_safe_float(a.id_final) for a in graded) / len(graded) if graded else 0.0
+            total_bonus = sum(_safe_float(a.bonus_points) for a in acts)
+            total_penalty = sum(_safe_float(a.penalty_points) for a in acts)
+            level = (
+                "Sin Calificar"
+                if not graded
+                else ("Óptimo" if avg_id >= 90 else ("Aceptable" if avg_id >= 75 else "Crítico"))
+            )
+
+            vals = [
+                team,
+                origin,
+                macro,
+                len(acts),
+                done_cnt,
+                prog_cnt,
+                late_cnt,
+                round(total_hours, 2),
+                round(avg_prod, 2),
+                round(avg_qual, 2),
+                round(avg_time, 2),
+                round(total_bonus, 2),
+                -round(total_penalty, 2) if total_penalty > 0 else 0.0,
+                round(avg_id, 2),
+                level,
+            ]
+            for col_idx, val in enumerate(vals, start=1):
+                c = ws2.cell(row=row_ptr, column=col_idx, value=val)
+                c.font = BOLD_FONT if col_idx in (3, 14) else BODY_FONT
+                c.border = THIN_BORDER
+                if col_idx in (8, 9, 12, 13, 14):
+                    c.fill = CALC_GRAY_FILL
+                elif row_ptr % 2 == 1:
+                    c.fill = ZEBRA_FILL
+
+                if col_idx == 15:
+                    if level == "Óptimo":
+                        c.font = GREEN_FONT
+                        c.fill = GREEN_FILL
+                    elif level == "Aceptable":
+                        c.font = YELLOW_FONT
+                        c.fill = YELLOW_FILL
+                    elif level == "Crítico":
+                        c.font = RED_FONT
+                        c.fill = RED_FILL
+
+                c.alignment = Alignment(
+                    horizontal="center" if col_idx in (1, 2, 15) else ("right" if isinstance(val, (int, float)) else "left"),
+                    vertical="center",
+                    wrap_text=(col_idx == 3),
+                )
+            row_ptr += 1
 
         ws2.freeze_panes = "A5"
         ws2.auto_filter.ref = f"A4:{get_column_letter(len(headers_s2))}{max(4, row_ptr - 1)}"
