@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Area,
   AreaChart,
@@ -20,9 +20,11 @@ export const WeeklyTrendChart: React.FC<WeeklyTrendChartProps> = React.memo(({
   data,
   title = 'Tendencia de ID por Semana',
 }) => {
+  const [yMin, setYMin] = useState<number>(75);
+
   return (
     <div className="flex flex-col rounded-xl border border-[#E2E8F0] bg-white p-3.5 shadow-xs">
-      <div className="mb-2 flex items-center justify-between gap-2">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="text-xs font-bold uppercase tracking-wide text-[#002060]">
             {title}
@@ -31,13 +33,33 @@ export const WeeklyTrendChart: React.FC<WeeklyTrendChartProps> = React.memo(({
             Evolución semanal ISO con líneas guía en 90 (óptimo) y 85 (umbral bono)
           </p>
         </div>
-        <div className="flex items-center gap-2 text-[10px] font-semibold">
-          <span className="inline-flex items-center gap-1 text-[#4D8B1F]">
-            <span className="h-0.5 w-3 bg-[#4D8B1F]" /> 90
-          </span>
-          <span className="inline-flex items-center gap-1 text-[#A16207]">
-            <span className="h-0.5 w-3 bg-[#A16207]" /> 85
-          </span>
+
+        <div className="flex flex-wrap items-center gap-3">
+          {/* Barra ajustable de escala Y */}
+          <div className="flex items-center gap-2 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-1 text-[10px] font-semibold text-slate-600">
+            <span>Eje Y:</span>
+            <input
+              type="range"
+              min={0}
+              max={90}
+              step={5}
+              value={yMin}
+              onChange={(e) => setYMin(Number(e.target.value))}
+              className="h-1.5 w-20 cursor-pointer accent-[#002060]"
+            />
+            <span className="font-num min-w-[44px] text-right font-bold text-[#002060]">
+              {yMin}–100
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2 text-[10px] font-semibold">
+            <span className="inline-flex items-center gap-1 text-[#4D8B1F]">
+              <span className="h-0.5 w-3 bg-[#4D8B1F]" /> 90
+            </span>
+            <span className="inline-flex items-center gap-1 text-[#A16207]">
+              <span className="h-0.5 w-3 bg-[#A16207]" /> 85
+            </span>
+          </div>
         </div>
       </div>
 
@@ -63,7 +85,8 @@ export const WeeklyTrendChart: React.FC<WeeklyTrendChartProps> = React.memo(({
                 tickLine={false}
               />
               <YAxis
-                domain={[0, 100]}
+                domain={[yMin, 100]}
+                allowDataOverflow
                 tick={{ fontSize: 10, fill: '#475569', fontFamily: 'JetBrains Mono' }}
                 axisLine={false}
                 tickLine={false}
