@@ -3,13 +3,15 @@ from typing import Any, Dict, List, Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 PriorityType = Literal["Alta", "Media", "Normal"]
+RiskDomainType = Literal["Operativo", "Continuidad", "Financiero"]
 
 
 class ActivityCreate(BaseModel):
     user_id: Optional[int] = None
+    risk_domain: Optional[RiskDomainType] = None
     record_date: date
     origin: str = Field(..., min_length=1, max_length=120)
-    macro_activity: str = Field(..., min_length=1, max_length=150)
+    macro_activity: str = Field(..., min_length=1, max_length=300)
     description: str = Field(..., min_length=2, max_length=1500)
     priority: PriorityType = "Normal"
     assigned_hours: float = Field(..., gt=0, le=168)
@@ -19,9 +21,10 @@ class ActivityCreate(BaseModel):
 
 class ActivityUpdate(BaseModel):
     user_id: Optional[int] = None
+    risk_domain: Optional[RiskDomainType] = None
     record_date: Optional[date] = None
     origin: Optional[str] = Field(default=None, min_length=1, max_length=120)
-    macro_activity: Optional[str] = Field(default=None, min_length=1, max_length=150)
+    macro_activity: Optional[str] = Field(default=None, min_length=1, max_length=300)
     description: Optional[str] = Field(default=None, min_length=2, max_length=1500)
     priority: Optional[PriorityType] = None
     assigned_hours: Optional[float] = Field(default=None, gt=0, le=168)
@@ -62,6 +65,7 @@ class ActivityRead(BaseModel):
     user_username: str
     role_name: str
     team_name: str
+    risk_domain: str = "Operativo"
     weekly_goal_hours: float
 
     record_date: date

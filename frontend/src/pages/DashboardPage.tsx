@@ -28,10 +28,20 @@ import {
 import { computeKpiSummary, filterActivities } from '../utils/analytics';
 import { AdminPage } from './AdminPage';
 
+type RiskDomainFilter = 'Todos' | 'Operativo' | 'Financiero' | 'Continuidad';
+
+const RISK_DOMAIN_OPTIONS: RiskDomainFilter[] = [
+  'Todos',
+  'Operativo',
+  'Financiero',
+  'Continuidad',
+];
+
 export const DashboardPage: React.FC = () => {
   const { user, isGlobalView } = useAuth();
   const [activeTab, setActiveTab] = useState<ActiveTab>('indicadores');
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [selectedDomain, setSelectedDomain] = useState<RiskDomainFilter>('Operativo');
   const isManualScrolling = useRef(false);
 
   const [activities, setActivities] = useState<Activity[]>([]);
@@ -123,11 +133,21 @@ export const DashboardPage: React.FC = () => {
     return () => window.removeEventListener('scroll', handleScroll);
   }, [activeTab]);
 
+  // Actividades filtradas por rol y dominio de riesgo
   const scopedActivities = useMemo(() => {
     if (!user) return [];
-    if (isGlobalView) return activities;
-    return activities.filter((a) => a.user_id === user.id);
-  }, [activities, isGlobalView, user]);
+    if (!isGlobalView) {
+      return activities.filter((a) => a.user_id === user.id);
+    }
+    if (selectedDomain === 'Todos') return activities;
+    return activities.filter((a) => (a.risk_domain || 'Operativo') === selectedDomain);
+  }, [activities, isGlobalView, user, selectedDomain]);
+
+  // Usuarios filtrados por el dominio de riesgo activo (para Sidebar y ActivityModal)
+  const domainUserOptions = useMemo(() => {
+    if (!isGlobalView || selectedDomain === 'Todos') return userOptions;
+    return userOptions.filter((u) => (u.risk_domain || 'Operativo') === selectedDomain);
+  }, [userOptions, isGlobalView, selectedDomain]);
 
   const filteredActivities = useMemo(() => {
     if (!user) return [];
@@ -171,19 +191,27 @@ export const DashboardPage: React.FC = () => {
     setSidebarOpen(false);
   }, []);
 
-  const handleDeleteActivity = useCallback(async (act: Activity) => {
-    if (!window.confirm(`¿Eliminar la actividad #${act.id} ("${act.description.slice(0, 60)}")?`)) {
-      return;
-    }
-    try {
-      await sigedApi.deleteActivity(act.id);
-      const updated = await sigedApi.listActivities();
-      setActivities(updated);
-      notify(`Actividad #${act.id} eliminada.`);
-    } catch (err) {
-      notify(err instanceof Error ? err.message : 'No se pudo eliminar la actividad.');
-    }
-  }, [notify]);
+  const handleSelectDomain = useCallback((domain: RiskDomainFilter) => {
+    setSelectedDomain(domain);
+    setFilters(EMPTY_FILTERS);
+  }, []);
+
+  const handleDeleteActivity = useCallback(
+    async (act: Activity) => {
+      if (!window.confirm(`¿Eliminar la actividad #${act.id} ("${act.description.slice(0, 60)}")?`)) {
+        return;
+      }
+      try {
+        await sigedApi.deleteActivity(act.id);
+        const updated = await sigedApi.listActivities();
+        setActivities(updated);
+        notify(`Actividad #${act.id} eliminada.`);
+      } catch (err) {
+        notify(err instanceof Error ? err.message : 'No se pudo eliminar la actividad.');
+      }
+    },
+    [notify],
+  );
 
   const handleSaveRules = async (payload: PointRuleUpdate) => {
     const res = await sigedApi.updatePointRules(payload);
@@ -233,7 +261,7 @@ export const DashboardPage: React.FC = () => {
             onClearFilters={handleClearFilters}
             filteredCount={filteredActivities.length}
             totalCount={scopedActivities.length}
-            userOptions={userOptions}
+            userOptions={domainUserOptions}
             catalogs={catalogs}
           />
         )}
@@ -263,6 +291,31 @@ export const DashboardPage: React.FC = () => {
                 onOpenExportModal={() => setExportModalOpen(true)}
                 pointRules={pointRules}
               />
+
+              {/* Selector de Dashboard por Dominio de Riesgo (solo vista global) */}
+              {isGlobalView && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 shadow-2xs">
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#002060]">
+                    Dashboard de Riesgo
+                  </span>
+                  <div className="inline-flex flex-wrap rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-0.5 text-xs font-semibold">
+                    {RISK_DOMAIN_OPTIONS.map((dom) => (
+                      <button
+                        key={dom}
+                        type="button"
+                        onClick={() => handleSelectDomain(dom)}
+                        className={`rounded-md px-3 py-1 transition ${
+                          selectedDomain === dom
+                            ? 'bg-[#002060] text-white shadow-2xs'
+                            : 'text-slate-600 hover:bg-slate-200/70'
+                        }`}
+                      >
+                        {dom}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               <KpiStrip kpi={kpi} />
 
@@ -295,7 +348,7 @@ export const DashboardPage: React.FC = () => {
       <ActivityModal
         open={activityModalOpen}
         activity={editingActivity}
-        userOptions={userOptions}
+        userOptions={domainUserOptions}
         catalogs={catalogs}
         onClose={() => {
           setActivityModalOpen(false);

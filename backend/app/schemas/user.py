@@ -3,6 +3,7 @@ from typing import Dict, Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 ProfileType = Literal["admin", "subdirectora", "director", "gestor"]
+RiskDomainType = Literal["Operativo", "Continuidad", "Financiero"]
 
 
 class PermissionsSchema(BaseModel):
@@ -23,6 +24,7 @@ class UserBase(BaseModel):
     profile: ProfileType = "gestor"
     role_name: str = Field(..., min_length=1, max_length=80)
     team_name: str = Field(..., min_length=1, max_length=80)
+    risk_domain: RiskDomainType = "Operativo"
     weekly_goal_hours: float = Field(default=40.0, gt=0, le=168)
     active: bool = True
     is_staff_only: bool = False
@@ -41,6 +43,7 @@ class UserUpdate(BaseModel):
     profile: Optional[ProfileType] = None
     role_name: Optional[str] = Field(default=None, min_length=1, max_length=80)
     team_name: Optional[str] = Field(default=None, min_length=1, max_length=80)
+    risk_domain: Optional[RiskDomainType] = None
     weekly_goal_hours: Optional[float] = Field(default=None, gt=0, le=168)
     active: Optional[bool] = None
     permissions: Optional[Dict[str, bool]] = None
@@ -55,6 +58,7 @@ class UserRead(BaseModel):
     profile: str
     role_name: str
     team_name: str
+    risk_domain: str = "Operativo"
     weekly_goal_hours: float
     active: bool
     is_staff_only: bool = False
@@ -72,6 +76,7 @@ class UserOption(BaseModel):
     profile: str
     role_name: str
     team_name: str
+    risk_domain: str = "Operativo"
     weekly_goal_hours: float
     active: bool
     is_staff_only: bool = False

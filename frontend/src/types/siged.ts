@@ -1,5 +1,7 @@
 export type ProfileType = 'admin' | 'subdirectora' | 'director' | 'gestor';
 
+export type RiskDomain = 'Operativo' | 'Financiero' | 'Continuidad';
+
 export type PriorityType = 'Alta' | 'Media' | 'Normal';
 
 export type ActivityStatus = 'Terminado' | 'En Proceso' | 'Retrasado';
@@ -93,6 +95,7 @@ export interface User {
   profile: ProfileType;
   role_name: string;
   team_name: string;
+  risk_domain?: RiskDomain | string;
   weekly_goal_hours: number;
   active: boolean;
   is_staff_only?: boolean;
@@ -108,6 +111,7 @@ export interface UserOption {
   profile: ProfileType;
   role_name: string;
   team_name: string;
+  risk_domain?: RiskDomain | string;
   weekly_goal_hours: number;
   active: boolean;
   is_staff_only?: boolean;
@@ -120,6 +124,7 @@ export interface UserCreatePayload {
   profile: ProfileType;
   role_name: string;
   team_name: string;
+  risk_domain?: RiskDomain;
   weekly_goal_hours: number;
   active: boolean;
   permissions: PermissionsMap;
@@ -132,6 +137,7 @@ export interface UserUpdatePayload {
   profile?: ProfileType;
   role_name?: string;
   team_name?: string;
+  risk_domain?: RiskDomain;
   weekly_goal_hours?: number;
   active?: boolean;
   permissions?: PermissionsMap;
@@ -173,6 +179,7 @@ export interface Activity {
   user_username: string;
   role_name: string;
   team_name: string;
+  risk_domain?: RiskDomain | string;
   weekly_goal_hours: number;
 
   record_date: string;
@@ -214,6 +221,7 @@ export interface Activity {
 
 export interface ActivityCreatePayload {
   user_id?: number;
+  risk_domain?: RiskDomain;
   record_date: string;
   origin: string;
   macro_activity: string;
@@ -226,6 +234,7 @@ export interface ActivityCreatePayload {
 
 export interface ActivityUpdatePayload {
   user_id?: number;
+  risk_domain?: RiskDomain;
   record_date?: string;
   origin?: string;
   macro_activity?: string;
