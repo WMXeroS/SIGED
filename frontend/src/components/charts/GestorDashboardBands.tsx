@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Bar,
   BarChart,
@@ -28,6 +28,30 @@ import {
 import { GaugeChart } from './GaugeChart';
 import { WeeklyTrendChart } from './WeeklyTrendChart';
 
+interface ScaleSliderProps {
+  value: number;
+  onChange: (min: number) => void;
+  label?: string;
+}
+
+const ScaleSlider: React.FC<ScaleSliderProps> = ({ value, onChange, label = 'Zoom' }) => (
+  <div className="flex shrink-0 items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-0.5 text-[9.5px] font-semibold text-slate-600">
+    <span>{label}:</span>
+    <input
+      type="range"
+      min={0}
+      max={90}
+      step={5}
+      value={value}
+      onChange={(e) => onChange(Number(e.target.value))}
+      className="h-1.5 w-16 cursor-pointer accent-[#002060]"
+    />
+    <span className="font-num min-w-[38px] text-right font-bold text-[#002060]">
+      {value}–100
+    </span>
+  </div>
+);
+
 interface GestorDashboardBandsProps {
   filtered: Activity[];
   kpi: KpiSummary;
@@ -45,6 +69,10 @@ export const GestorDashboardBands: React.FC<GestorDashboardBandsProps> = React.m
   kpi,
   weeklyGoalHours,
 }) => {
+  const [prodMin, setProdMin] = useState<number>(0);
+  const [idMin, setIdMin] = useState<number>(75);
+  const [scatterMin, setScatterMin] = useState<number>(75);
+
   const weeklyTrend = useMemo(() => computeWeeklyTrend(filtered), [filtered]);
   const macroMetrics = useMemo(() => computeMacroMetrics(filtered), [filtered]);
   const statusData = useMemo(() => computeStatusDistribution(filtered), [filtered]);
@@ -82,24 +110,20 @@ export const GestorDashboardBands: React.FC<GestorDashboardBandsProps> = React.m
   );
 
   // Eje X = Oportuno, Eje Y = Calidad; color verde #92D050 si ambos >= 90, azul #002060 si no
-  const { macroScatter, scatterDomain } = useMemo(() => {
-    const pts = macroMetrics
-      .filter((m) => m.gradedCount > 0 && (m.avgQuality > 0 || m.avgTimeliness > 0))
-      .map((m) => ({
-        x: m.avgTimeliness,
-        y: m.avgQuality,
-        name: m.name,
-        shortName: truncateLabel(m.name, 14),
-        idFinal: m.avgId,
-        isOptimal: m.avgTimeliness >= 90 && m.avgQuality >= 90,
-      }));
-    const minVal = pts.reduce((acc, p) => Math.min(acc, p.x, p.y), 100);
-    const domainMin = minVal >= 76 ? 75 : minVal >= 50 ? 50 : 0;
-    return {
-      macroScatter: pts,
-      scatterDomain: [domainMin, 100] as [number, number],
-    };
-  }, [macroMetrics]);
+  const macroScatter = useMemo(
+    () =>
+      macroMetrics
+        .filter((m) => m.gradedCount > 0 && (m.avgQuality > 0 || m.avgTimeliness > 0))
+        .map((m) => ({
+          x: m.avgTimeliness,
+          y: m.avgQuality,
+          name: m.name,
+          shortName: truncateLabel(m.name, 14),
+          idFinal: m.avgId,
+          isOptimal: m.avgTimeliness >= 90 && m.avgQuality >= 90,
+        })),
+    [macroMetrics],
+  );
 
   const totalActivities = filtered.length;
   const statusWithPct = useMemo(
@@ -216,7 +240,7 @@ export const GestorDashboardBands: React.FC<GestorDashboardBandsProps> = React.m
       <section className="grid grid-cols-1 gap-3 lg:grid-cols-3">
         {/* 1. Productividad por Macro-Actividad (Barras Horizontales con Scroll Vertical) */}
         <div className="rounded-xl border border-[#E2E8F0] bg-white p-3.5 shadow-xs">
-          <div className="mb-2 flex items-center justify-between gap-2">
+          <div className="mb-2 flex flex-wrap items-start justify-between gap-2">
             <div>
               <h3 className="text-xs font-bold uppercase tracking-wide text-[#002060]">
                 Productividad por Macro-Actividad
@@ -225,6 +249,7 @@ export const GestorDashboardBands: React.FC<GestorDashboardBandsProps> = React.m
                 Ordenado de mayor a menor ({prodByMacro.length} frentes)
               </p>
             </div>
+            <ScaleSlider value={prodMin} onChange={setProdMin} />
           </div>
           <div className="h-[270px] overflow-y-auto pr-1">
             {prodByMacro.length === 0 ? (
@@ -240,7 +265,7 @@ export const GestorDashboardBands: React.FC<GestorDashboardBandsProps> = React.m
                     margin={{ top: 4, right: 42, left: 2, bottom: 4 }}
                   >
                     <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#E2E8F0" />
-                    <XAxis type="number" domain={[0, 100]} hide />
+                    <XAxis type="number" domain={[prodMin, 100]} allowDataOverflow hide />
                     <YAxis
                       type="category"
                       dataKey="shortLabel"
@@ -300,7 +325,7 @@ export const GestorDashboardBands: React.FC<GestorDashboardBandsProps> = React.m
 
         {/* 2. Promedio ID por Macro-Actividad (Barras Horizontales + Scroll + Ref Vertical 90) */}
         <div className="rounded-xl border border-[#E2E8F0] bg-white p-3.5 shadow-xs">
-          <div className="mb-2 flex items-center justify-between gap-2">
+          <div className="mb-2 flex flex-wrap items-start justify-between gap-2">
             <div>
               <h3 className="text-xs font-bold uppercase tracking-wide text-[#002060]">
                 Promedio ID por Macro-Actividad
@@ -309,10 +334,13 @@ export const GestorDashboardBands: React.FC<GestorDashboardBandsProps> = React.m
                 Línea guía en 90 (meta óptima)
               </p>
             </div>
-            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#4D8B1F]">
-              <span className="h-0.5 w-3 border-t-2 border-dashed border-[#4D8B1F]" />
-              Meta 90
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <ScaleSlider value={idMin} onChange={setIdMin} />
+              <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#4D8B1F]">
+                <span className="h-0.5 w-3 border-t-2 border-dashed border-[#4D8B1F]" />
+                90
+              </span>
+            </div>
           </div>
           <div className="h-[270px] overflow-y-auto pr-1">
             {idByMacro.length === 0 ? (
@@ -328,7 +356,7 @@ export const GestorDashboardBands: React.FC<GestorDashboardBandsProps> = React.m
                     margin={{ top: 4, right: 42, left: 2, bottom: 4 }}
                   >
                     <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#E2E8F0" />
-                    <XAxis type="number" domain={[0, 100]} hide />
+                    <XAxis type="number" domain={[idMin, 100]} allowDataOverflow hide />
                     <YAxis
                       type="category"
                       dataKey="shortLabel"
@@ -452,7 +480,7 @@ export const GestorDashboardBands: React.FC<GestorDashboardBandsProps> = React.m
       <section className="grid grid-cols-1 gap-3 lg:grid-cols-3">
         {/* Calidad vs Oportuno: Eje X Oportuno, Eje Y Calidad, Verde >=90 ambos / Azul debajo + LabelList */}
         <div className="rounded-xl border border-[#E2E8F0] bg-white p-3.5 shadow-xs">
-          <div className="mb-2 flex items-start justify-between gap-2">
+          <div className="mb-2 flex flex-wrap items-start justify-between gap-2">
             <div>
               <h3 className="text-xs font-bold uppercase tracking-wide text-[#002060]">
                 Calidad vs Oportuno
@@ -461,13 +489,16 @@ export const GestorDashboardBands: React.FC<GestorDashboardBandsProps> = React.m
                 X: Oportuno • Y: Calidad (guías 85 y 90)
               </p>
             </div>
-            <div className="flex items-center gap-2 text-[10px] font-semibold">
-              <span className="inline-flex items-center gap-1 text-[#4D8B1F]">
-                <span className="h-2 w-2 rounded-full bg-[#92D050]" /> ≥90
-              </span>
-              <span className="inline-flex items-center gap-1 text-[#002060]">
-                <span className="h-2 w-2 rounded-full bg-[#002060]" /> &lt;90
-              </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <ScaleSlider value={scatterMin} onChange={setScatterMin} />
+              <div className="flex items-center gap-1.5 text-[10px] font-semibold">
+                <span className="inline-flex items-center gap-1 text-[#4D8B1F]">
+                  <span className="h-2 w-2 rounded-full bg-[#92D050]" /> ≥90
+                </span>
+                <span className="inline-flex items-center gap-1 text-[#002060]">
+                  <span className="h-2 w-2 rounded-full bg-[#002060]" /> &lt;90
+                </span>
+              </div>
             </div>
           </div>
           <div className="h-56 w-full">
@@ -483,7 +514,8 @@ export const GestorDashboardBands: React.FC<GestorDashboardBandsProps> = React.m
                     type="number"
                     dataKey="x"
                     name="Oportuno"
-                    domain={scatterDomain}
+                    domain={[scatterMin, 100]}
+                    allowDataOverflow
                     tick={{ fontSize: 10, fill: '#475569', fontFamily: 'JetBrains Mono' }}
                     label={{
                       value: 'Oportuno',
@@ -497,7 +529,8 @@ export const GestorDashboardBands: React.FC<GestorDashboardBandsProps> = React.m
                     type="number"
                     dataKey="y"
                     name="Calidad"
-                    domain={scatterDomain}
+                    domain={[scatterMin, 100]}
+                    allowDataOverflow
                     tick={{ fontSize: 10, fill: '#475569', fontFamily: 'JetBrains Mono' }}
                   />
                   <ZAxis range={[75, 75]} />
