@@ -32,6 +32,7 @@ class User(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False
     )
+    risk_domain: Mapped[str] = mapped_column(String(30), nullable=False, default="Operativo", index=True)
 
     activities = relationship(
         "Activity",

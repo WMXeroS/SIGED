@@ -20,11 +20,15 @@ class Activity(Base):
         Index("ix_activities_user_iso_week", "user_id", "iso_year", "iso_week"),
         Index("ix_activities_iso_year_week", "iso_year", "iso_week"),
         Index("ix_activities_priority_record_date", "priority", "record_date"),
+        Index("ix_activities_risk_domain_iso_week", "risk_domain", "iso_year", "iso_week"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     user_id: Mapped[int] = mapped_column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     created_by_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+
+    # Dominio de riesgo: "Operativo" | "Continuidad" | "Financiero"
+    risk_domain: Mapped[str] = mapped_column(String(30), nullable=False, default="Operativo", index=True)
 
     record_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
     iso_year: Mapped[int] = mapped_column(Integer, nullable=False, default=2026, index=True)

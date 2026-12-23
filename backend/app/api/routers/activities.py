@@ -23,6 +23,8 @@ def serialize_activity(act: Activity, eval_count: int = 0) -> ActivityRead:
         user_username=owner.username if owner else "",
         role_name=owner.role_name if owner else "",
         team_name=owner.team_name if owner else "",
+        risk_domain=getattr(act, "risk_domain", None)
+        or (getattr(owner, "risk_domain", "Operativo") if owner else "Operativo"),
         weekly_goal_hours=owner.weekly_goal_hours if owner else 24.0,
         record_date=act.record_date,
         iso_year=act.iso_year,
@@ -76,6 +78,8 @@ def list_activities(
     roles: Optional[List[str]] = Query(default=None),
     teams: Optional[List[str]] = Query(default=None),
     origins: Optional[List[str]] = Query(default=None),
+    risk_domain: Optional[str] = Query(default=None),
+    risk_domains: Optional[List[str]] = Query(default=None),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> List[ActivityRead]:
@@ -105,8 +109,18 @@ def list_activities(
     is_global = has_permission(current_user, "viewGlobalDashboard")
     if not is_global:
         stmt = stmt.where(Activity.user_id == current_user.id)
-    elif user_ids:
-        stmt = stmt.where(Activity.user_id.in_(user_ids))
+    else:
+        if user_ids:
+            stmt = stmt.where(Activity.user_id.in_(user_ids))
+
+        # Filtro por dominio de riesgo (solo para perfiles con vista global)
+        domains_filter: List[str] = []
+        if risk_domains:
+            domains_filter.extend([d for d in risk_domains if d and d != "Todos"])
+        if risk_domain and risk_domain != "Todos":
+            domains_filter.append(risk_domain)
+        if domains_filter:
+            stmt = stmt.where(Activity.risk_domain.in_(list(set(domains_filter))))
 
     if priorities:
         stmt = stmt.where(Activity.priority.in_(priorities))
@@ -149,12 +163,15 @@ def create_activity(
                 detail="Usuario asignado no encontrado.",
             )
         target_user_id = target_user.id
+        target_domain = getattr(target_user, "risk_domain", "Operativo") or "Operativo"
     else:
         target_user_id = current_user.id
+        target_domain = getattr(current_user, "risk_domain", "Operativo") or "Operativo"
 
     activity = Activity(
         user_id=target_user_id,
         created_by_id=current_user.id,
+        risk_domain=getattr(payload, "risk_domain", None) or target_domain,
         record_date=payload.record_date,
         origin=payload.origin.strip(),
         macro_activity=payload.macro_activity.strip(),
@@ -247,6 +264,7 @@ def update_activity(
         if new_owner is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Nuevo responsable no encontrado.")
         activity.user_id = new_owner.id
+        activity.risk_domain = getattr(new_owner, "risk_domain", activity.risk_domain) or activity.risk_domain
         affected_users.add(new_owner.id)
 
     if payload.record_date is not None:
