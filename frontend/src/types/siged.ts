@@ -8,7 +8,7 @@ export type ActivityStatus = 'Terminado' | 'En Proceso' | 'Retrasado';
 
 export type CatalogType = 'ROLES' | 'TEAMS' | 'ORIGINS' | 'MACRO_ACTIVITIES';
 
-export type ActiveTab = 'indicadores' | 'desempeno' | 'tabla' | 'admin';
+export type ActiveTab = 'indicadores' | 'desempeno' | 'tabla' | 'plan_trabajo' | 'admin';
 
 export type PermissionKey =
   | 'viewGlobalDashboard'

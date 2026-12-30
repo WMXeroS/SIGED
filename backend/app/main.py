@@ -12,6 +12,7 @@ from app.api.routers import (
     exports,
     rules,
     users,
+    work_plan,
 )
 from app.core.config import settings
 from app.core.database import Base, SessionLocal, engine
@@ -25,6 +26,11 @@ from app.models import (  # noqa: F401 - asegura registro de todas las tablas
     RoleCatalog,
     TeamCatalog,
     User,
+    WorkPlanActivity,
+    WorkPlanAssignment,
+    WorkPlanCategory,
+    WorkPlanProject,
+    WorkPlanSnapshot,
 )
 from app.scripts.seed import seed_database
 
@@ -64,6 +70,7 @@ app.include_router(rules.router)
 app.include_router(activities.router)
 app.include_router(evaluations.router)
 app.include_router(exports.router)
+app.include_router(work_plan.router)
 
 
 @app.get("/api/health", tags=["Salud"])
