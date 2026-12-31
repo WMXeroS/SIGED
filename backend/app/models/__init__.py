@@ -7,6 +7,13 @@ from app.models.catalog import (
     PointRule,
 )
 from app.models.activity import Activity, EvaluationHistory, ExportHistory
+from app.models.work_plan import (
+    WorkPlanCategory,
+    WorkPlanProject,
+    WorkPlanActivity,
+    WorkPlanAssignment,
+    WorkPlanSnapshot,
+)
 
 __all__ = [
     "User",
@@ -18,4 +25,9 @@ __all__ = [
     "Activity",
     "EvaluationHistory",
     "ExportHistory",
+    "WorkPlanCategory",
+    "WorkPlanProject",
+    "WorkPlanActivity",
+    "WorkPlanAssignment",
+    "WorkPlanSnapshot",
 ]

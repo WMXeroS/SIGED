@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   BarChart3,
+  FolderKanban,
   Gauge,
   LogOut,
   ShieldCheck,
@@ -48,6 +49,12 @@ export const Header: React.FC<HeaderProps> = ({
       label: 'Tabla de Datos',
       icon: <Table2 className="h-4 w-4" />,
       badge: filteredCount,
+      visible: true,
+    },
+    {
+      id: 'plan_trabajo',
+      label: 'Plan de Trabajo',
+      icon: <FolderKanban className="h-4 w-4" />,
       visible: true,
     },
     {

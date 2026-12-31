@@ -27,6 +27,7 @@ import {
 } from '../types/siged';
 import { computeKpiSummary, filterActivities } from '../utils/analytics';
 import { AdminPage } from './AdminPage';
+import { WorkPlanPage } from './WorkPlanPage';
 
 type RiskDomainFilter = 'Todos' | 'Operativo' | 'Financiero' | 'Continuidad';
 
@@ -116,7 +117,7 @@ export const DashboardPage: React.FC = () => {
 
   // 2. ScrollSpy: al bajar o subir con el mouse, actualiza el Header automáticamente
   useEffect(() => {
-    if (activeTab === 'tabla' || activeTab === 'admin') return;
+    if (activeTab === 'tabla' || activeTab === 'admin' || activeTab === 'plan_trabajo') return;
 
     const handleScroll = () => {
       if (isManualScrolling.current) return;
@@ -234,6 +235,7 @@ export const DashboardPage: React.FC = () => {
   if (!user) return null;
 
   const isAdminTab = activeTab === 'admin';
+  const isWorkPlanTab = activeTab === 'plan_trabajo';
 
   return (
     <div className="min-h-screen bg-[#F8FAFC]">
@@ -252,7 +254,7 @@ export const DashboardPage: React.FC = () => {
       )}
 
       <div className="mx-auto flex max-w-[1680px]">
-        {!isAdminTab && (
+        {!isAdminTab && !isWorkPlanTab && (
           <Sidebar
             open={sidebarOpen}
             onCloseMobile={handleCloseMobileSidebar}
@@ -267,7 +269,9 @@ export const DashboardPage: React.FC = () => {
         )}
 
         <main className="min-w-0 flex-1 space-y-3 p-3 sm:p-4">
-          {loading ? (
+          {isWorkPlanTab ? (
+            <WorkPlanPage userOptions={userOptions} onNotify={notify} />
+          ) : loading ? (
             <div className="flex h-64 items-center justify-center gap-2 text-sm font-semibold text-[#002060]">
               <Loader2 className="h-5 w-5 animate-spin" />
               <span>Cargando indicadores SIGED...</span>

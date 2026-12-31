@@ -16,6 +16,24 @@ import type {
   UserOption,
   UserUpdatePayload,
 } from '../types/siged';
+import type {
+  PlanType,
+  WorkPlanActivity,
+  WorkPlanActivityCreatePayload,
+  WorkPlanActivityUpdatePayload,
+  WorkPlanCategory,
+  WorkPlanPermissions,
+  WorkPlanProject,
+  WorkPlanProjectCreatePayload,
+  WorkPlanProjectUpdatePayload,
+  WorkPlanQueryParams,
+  WorkPlanResponsibleOption,
+  WorkPlanSnapshotCreatePayload,
+  WorkPlanSnapshotPeriod,
+  WorkPlanSnapshotResult,
+  WorkPlanSubdirectionOption,
+  WorkPlanSummary,
+} from '../types/workPlan';
 
 const RAW_API_URL = (import.meta.env.VITE_API_URL as string | undefined) || 'http://localhost:8000';
 export const API_BASE_URL = RAW_API_URL.replace(/\/+$/, '');
@@ -217,4 +235,114 @@ export const sigedApi = {
     const blob = await response.blob();
     return { blob, filename };
   },
+
+  // Plan de Trabajo 2026 (módulo independiente)
+  getWorkPlanPermissions() {
+    return request<WorkPlanPermissions>('/api/work-plan/permissions');
+  },
+  getWorkPlanSummary(params: WorkPlanQueryParams = {}) {
+    const qs = buildWorkPlanQuery(params);
+    return request<WorkPlanSummary>(`/api/work-plan/summary${qs}`);
+  },
+  listWorkPlanCategories(opts: { tree?: boolean; plan_year?: number; plan_type?: PlanType } = {}) {
+    const sp = new URLSearchParams();
+    if (opts.tree) sp.set('tree', 'true');
+    if (opts.plan_year) sp.set('plan_year', String(opts.plan_year));
+    if (opts.plan_type) sp.set('plan_type', opts.plan_type);
+    const qs = sp.toString() ? `?${sp.toString()}` : '';
+    return request<WorkPlanCategory[]>(`/api/work-plan/categories${qs}`);
+  },
+  listWorkPlanResponsibles(opts: { plan_year?: number; plan_type?: PlanType } = {}) {
+    const sp = new URLSearchParams();
+    if (opts.plan_year) sp.set('plan_year', String(opts.plan_year));
+    if (opts.plan_type) sp.set('plan_type', opts.plan_type);
+    const qs = sp.toString() ? `?${sp.toString()}` : '';
+    return request<WorkPlanResponsibleOption[]>(`/api/work-plan/responsibles${qs}`);
+  },
+  listWorkPlanSubdirections(opts: { plan_year?: number; plan_type?: PlanType } = {}) {
+    const sp = new URLSearchParams();
+    if (opts.plan_year) sp.set('plan_year', String(opts.plan_year));
+    if (opts.plan_type) sp.set('plan_type', opts.plan_type);
+    const qs = sp.toString() ? `?${sp.toString()}` : '';
+    return request<WorkPlanSubdirectionOption[]>(`/api/work-plan/subdirections${qs}`);
+  },
+  listWorkPlanValidations(opts: { plan_year?: number; plan_type?: PlanType } = {}) {
+    const sp = new URLSearchParams();
+    if (opts.plan_year) sp.set('plan_year', String(opts.plan_year));
+    if (opts.plan_type) sp.set('plan_type', opts.plan_type);
+    const qs = sp.toString() ? `?${sp.toString()}` : '';
+    return request<string[]>(`/api/work-plan/validations${qs}`);
+  },
+  listWorkPlanProjects(params: WorkPlanQueryParams = {}) {
+    const qs = buildWorkPlanQuery(params);
+    return request<WorkPlanProject[]>(`/api/work-plan/projects${qs}`);
+  },
+  createWorkPlanProject(payload: WorkPlanProjectCreatePayload) {
+    return request<WorkPlanProject>('/api/work-plan/projects', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+  updateWorkPlanProject(projectId: number, payload: WorkPlanProjectUpdatePayload) {
+    return request<WorkPlanProject>(`/api/work-plan/projects/${projectId}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+  deleteWorkPlanProject(projectId: number) {
+    return request<void>(`/api/work-plan/projects/${projectId}`, { method: 'DELETE' });
+  },
+  createWorkPlanActivity(payload: WorkPlanActivityCreatePayload) {
+    return request<WorkPlanActivity>('/api/work-plan/activities', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+  updateWorkPlanActivity(activityId: number, payload: WorkPlanActivityUpdatePayload) {
+    return request<WorkPlanActivity>(`/api/work-plan/activities/${activityId}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+  deleteWorkPlanActivity(activityId: number) {
+    return request<void>(`/api/work-plan/activities/${activityId}`, { method: 'DELETE' });
+  },
+  listWorkPlanSnapshots(opts: { plan_year?: number; plan_month?: number; plan_type?: PlanType } = {}) {
+    const sp = new URLSearchParams();
+    if (opts.plan_year) sp.set('plan_year', String(opts.plan_year));
+    if (opts.plan_month) sp.set('plan_month', String(opts.plan_month));
+    if (opts.plan_type) sp.set('plan_type', opts.plan_type);
+    const qs = sp.toString() ? `?${sp.toString()}` : '';
+    return request<WorkPlanSnapshotPeriod[]>(`/api/work-plan/snapshots${qs}`);
+  },
+  createWorkPlanSnapshot(payload: WorkPlanSnapshotCreatePayload) {
+    return request<WorkPlanSnapshotResult>('/api/work-plan/snapshots', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
 };
+
+function buildWorkPlanQuery(params: WorkPlanQueryParams): string {
+  const sp = new URLSearchParams();
+  if (params.plan_year) sp.set('plan_year', String(params.plan_year));
+  if (params.plan_type) sp.set('plan_type', params.plan_type);
+  if (params.subdirection && params.subdirection.trim()) {
+    sp.set('subdirection', params.subdirection.trim());
+  }
+  if (params.category_id) sp.set('category_id', String(params.category_id));
+  if (params.validation_status && params.validation_status.trim()) {
+    sp.set('validation_status', params.validation_status.trim());
+  }
+  if (params.responsible && params.responsible.trim()) {
+    sp.set('responsible', params.responsible.trim());
+  }
+  if (params.user_id) {
+    sp.set('user_id', String(params.user_id));
+  }
+  if (params.search && params.search.trim()) {
+    sp.set('search', params.search.trim());
+  }
+  const s = sp.toString();
+  return s ? `?${s}` : '';
+}
