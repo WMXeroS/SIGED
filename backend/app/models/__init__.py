@@ -12,7 +12,6 @@ from app.models.work_plan import (
     WorkPlanProject,
     WorkPlanActivity,
     WorkPlanAssignment,
-    WorkPlanSnapshot,
 )
 
 __all__ = [
@@ -29,5 +28,4 @@ __all__ = [
     "WorkPlanProject",
     "WorkPlanActivity",
     "WorkPlanAssignment",
-    "WorkPlanSnapshot",
 ]

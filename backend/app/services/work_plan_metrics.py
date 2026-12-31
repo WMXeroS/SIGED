@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import date, timedelta
-from typing import Dict, List, Optional, Sequence, Set, Tuple
+from typing import Dict, List, Optional, Sequence, Set
 
 from app.models.work_plan import WorkPlanActivity, WorkPlanProject
 
@@ -303,18 +303,3 @@ def summarize(
         by_month=month_items,
         by_plan_type=type_items,
     )
-
-
-def snapshot_values(
-    projects: Sequence[WorkPlanProject], metrics: Dict[int, ProjectMetrics]
-) -> List[Tuple[WorkPlanActivity, ActivityMetrics]]:
-    rows: List[Tuple[WorkPlanActivity, ActivityMetrics]] = []
-    for p in projects:
-        pm = metrics.get(p.id)
-        if not pm:
-            continue
-        for a in p.activities:
-            am = pm.activities.get(a.id)
-            if am is not None:
-                rows.append((a, am))
-    return rows

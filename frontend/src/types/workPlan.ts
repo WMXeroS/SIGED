@@ -245,34 +245,6 @@ export interface WorkPlanSummary {
   by_plan_type: WorkPlanBreakdownItem[];
 }
 
-export interface WorkPlanSnapshotCreatePayload {
-  plan_year: number;
-  plan_month: number;
-  plan_type?: PlanType | null;
-}
-
-export interface WorkPlanSnapshotPeriod {
-  snapshot_year: number;
-  snapshot_month: number;
-  plan_type: string | null;
-  activities: number;
-  projected_progress: number;
-  effective_progress: number;
-  with_validation: number;
-  without_validation: number;
-  created_at: string | null;
-}
-
-export interface WorkPlanSnapshotResult {
-  snapshot_year: number;
-  snapshot_month: number;
-  plan_type: string | null;
-  inserted: number;
-  updated: number;
-  projected_progress: number;
-  effective_progress: number;
-}
-
 export interface WorkPlanResponsibleOption {
   person_name: string;
   user_id: number | null;
@@ -290,7 +262,6 @@ export interface WorkPlanPermissions {
   can_validate: boolean;
   can_delete: boolean;
   can_manage_categories: boolean;
-  can_snapshot: boolean;
   scope: string;
 }
 

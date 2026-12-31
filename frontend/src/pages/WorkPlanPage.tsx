@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   CalendarClock,
-  Camera,
   ChevronDown,
   ChevronRight,
   Clock,
@@ -24,7 +23,6 @@ import { sigedApi } from '../api/client';
 import { WorkPlanActivityModal } from '../components/workplan/WorkPlanActivityModal';
 import { WorkPlanGantt } from '../components/workplan/WorkPlanGantt';
 import { WorkPlanProjectModal } from '../components/workplan/WorkPlanProjectModal';
-import { WorkPlanSnapshotsModal } from '../components/workplan/WorkPlanSnapshotsModal';
 import type { UserOption } from '../types/siged';
 import {
   EMPTY_FILTER_TOKEN,
@@ -103,7 +101,6 @@ export const WorkPlanPage: React.FC<WorkPlanPageProps> = ({ userOptions, onNotif
     can_validate: false,
     can_delete: false,
     can_manage_categories: false,
-    can_snapshot: false,
     scope: 'readonly',
   });
   const [categories, setCategories] = useState<WorkPlanCategory[]>([]);
@@ -124,7 +121,6 @@ export const WorkPlanPage: React.FC<WorkPlanPageProps> = ({ userOptions, onNotif
   const [activityModalOpen, setActivityModalOpen] = useState(false);
   const [editingActivity, setEditingActivity] = useState<WorkPlanActivity | null>(null);
   const [activityDefaultProjectId, setActivityDefaultProjectId] = useState<number | null>(null);
-  const [snapshotsModalOpen, setSnapshotsModalOpen] = useState(false);
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedSearch(searchInput.trim()), 240);
@@ -463,15 +459,6 @@ export const WorkPlanPage: React.FC<WorkPlanPageProps> = ({ userOptions, onNotif
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setSnapshotsModalOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-[#002060]/40 hover:bg-[#F8FAFC] hover:text-[#002060]"
-            >
-              <Camera className="h-3.5 w-3.5 text-[#002060]" />
-              <span>Cierres Mensuales</span>
-            </button>
-
             {permissions.can_edit && (
               <button
                 type="button"
@@ -1263,15 +1250,6 @@ export const WorkPlanPage: React.FC<WorkPlanPageProps> = ({ userOptions, onNotif
         }}
         onSaveCreate={handleCreateActivity}
         onSaveUpdate={handleUpdateActivity}
-      />
-
-      <WorkPlanSnapshotsModal
-        open={snapshotsModalOpen}
-        planYear={PLAN_YEAR}
-        currentPlanType={planType}
-        canSnapshot={permissions.can_snapshot}
-        onClose={() => setSnapshotsModalOpen(false)}
-        onNotify={onNotify}
       />
     </div>
   );

@@ -242,48 +242,6 @@ class WorkPlanSummary(BaseModel):
     by_plan_type: List[WorkPlanBreakdownItem] = Field(default_factory=list)
 
 
-# ------------------------------------------------------------------ Snapshots
-class WorkPlanSnapshotCreate(BaseModel):
-    plan_year: int = Field(default=2026, ge=2000, le=2100)
-    plan_month: int = Field(..., ge=1, le=12)
-    plan_type: Optional[PlanType] = None
-
-
-class WorkPlanSnapshotRead(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int
-    activity_id: int
-    snapshot_year: int
-    snapshot_month: int
-    projected_progress: float
-    effective_progress: float
-    validation_status: Optional[str] = None
-    created_at: datetime
-
-
-class WorkPlanSnapshotPeriod(BaseModel):
-    snapshot_year: int
-    snapshot_month: int
-    plan_type: Optional[str] = None
-    activities: int = 0
-    projected_progress: float = 0.0
-    effective_progress: float = 0.0
-    with_validation: int = 0
-    without_validation: int = 0
-    created_at: Optional[datetime] = None
-
-
-class WorkPlanSnapshotResult(BaseModel):
-    snapshot_year: int
-    snapshot_month: int
-    plan_type: Optional[str] = None
-    inserted: int = 0
-    updated: int = 0
-    projected_progress: float = 0.0
-    effective_progress: float = 0.0
-
-
 class WorkPlanResponsibleOption(BaseModel):
     person_name: str
     user_id: Optional[int] = None
@@ -301,7 +259,6 @@ class WorkPlanPermissions(BaseModel):
     can_validate: bool
     can_delete: bool
     can_manage_categories: bool
-    can_snapshot: bool
     scope: str
 
 

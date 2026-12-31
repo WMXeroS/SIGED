@@ -28,9 +28,6 @@ import type {
   WorkPlanProjectUpdatePayload,
   WorkPlanQueryParams,
   WorkPlanResponsibleOption,
-  WorkPlanSnapshotCreatePayload,
-  WorkPlanSnapshotPeriod,
-  WorkPlanSnapshotResult,
   WorkPlanSubdirectionOption,
   WorkPlanSummary,
 } from '../types/workPlan';
@@ -306,20 +303,6 @@ export const sigedApi = {
   },
   deleteWorkPlanActivity(activityId: number) {
     return request<void>(`/api/work-plan/activities/${activityId}`, { method: 'DELETE' });
-  },
-  listWorkPlanSnapshots(opts: { plan_year?: number; plan_month?: number; plan_type?: PlanType } = {}) {
-    const sp = new URLSearchParams();
-    if (opts.plan_year) sp.set('plan_year', String(opts.plan_year));
-    if (opts.plan_month) sp.set('plan_month', String(opts.plan_month));
-    if (opts.plan_type) sp.set('plan_type', opts.plan_type);
-    const qs = sp.toString() ? `?${sp.toString()}` : '';
-    return request<WorkPlanSnapshotPeriod[]>(`/api/work-plan/snapshots${qs}`);
-  },
-  createWorkPlanSnapshot(payload: WorkPlanSnapshotCreatePayload) {
-    return request<WorkPlanSnapshotResult>('/api/work-plan/snapshots', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
   },
 };
 
