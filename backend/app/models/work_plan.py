@@ -1,7 +1,7 @@
 """
 Módulo "Plan de Trabajo 2026" — completamente independiente de la bitácora semanal (`activities`).
 
-Mapea exactamente las 5 tablas `work_plan_*` en PostgreSQL sin campos inferidos.
+Mapea exactamente las 4 tablas `work_plan_*` en PostgreSQL sin campos inferidos.
 """
 from datetime import date, datetime
 from typing import List, Optional
@@ -14,7 +14,6 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
-    UniqueConstraint,
     func,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -145,12 +144,6 @@ class WorkPlanActivity(Base):
         passive_deletes=True,
         order_by="WorkPlanAssignment.id",
     )
-    snapshots: Mapped[List["WorkPlanSnapshot"]] = relationship(
-        "WorkPlanSnapshot",
-        back_populates="activity",
-        cascade="all, delete-orphan",
-        passive_deletes=True,
-    )
 
 
 class WorkPlanAssignment(Base):
@@ -169,25 +162,3 @@ class WorkPlanAssignment(Base):
 
     activity: Mapped[WorkPlanActivity] = relationship("WorkPlanActivity", back_populates="assignments")
     user = relationship("User", foreign_keys=[user_id])
-
-
-class WorkPlanSnapshot(Base):
-    __tablename__ = "work_plan_snapshots"
-    __table_args__ = (
-        UniqueConstraint("activity_id", "snapshot_year", "snapshot_month", name="uq_work_plan_snapshot_period"),
-    )
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    activity_id: Mapped[int] = mapped_column(
-        Integer, ForeignKey("work_plan_activities.id", ondelete="CASCADE"), nullable=False
-    )
-    snapshot_year: Mapped[int] = mapped_column(Integer, nullable=False)
-    snapshot_month: Mapped[int] = mapped_column(Integer, nullable=False)
-    projected_progress: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
-    effective_progress: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
-    validation_status: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=False), nullable=False, default=_now, server_default=func.current_timestamp()
-    )
-
-    activity: Mapped[WorkPlanActivity] = relationship("WorkPlanActivity", back_populates="snapshots")

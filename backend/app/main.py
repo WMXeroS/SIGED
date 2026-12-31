@@ -30,7 +30,6 @@ from app.models import (  # noqa: F401 - asegura registro de todas las tablas
     WorkPlanAssignment,
     WorkPlanCategory,
     WorkPlanProject,
-    WorkPlanSnapshot,
 )
 from app.scripts.seed import seed_database
 

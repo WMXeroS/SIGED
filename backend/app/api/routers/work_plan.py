@@ -6,7 +6,6 @@ Expone únicamente los campos y valores reales almacenados en PostgreSQL, usando
 """
 from __future__ import annotations
 
-from collections import defaultdict
 from datetime import date, datetime
 import re
 import unicodedata
@@ -24,7 +23,6 @@ from app.models.work_plan import (
     WorkPlanAssignment,
     WorkPlanCategory,
     WorkPlanProject,
-    WorkPlanSnapshot,
 )
 from app.schemas.work_plan import (
     PlanType,
@@ -43,10 +41,6 @@ from app.schemas.work_plan import (
     WorkPlanProjectRead,
     WorkPlanProjectUpdate,
     WorkPlanResponsibleOption,
-    WorkPlanSnapshotCreate,
-    WorkPlanSnapshotPeriod,
-    WorkPlanSnapshotRead,
-    WorkPlanSnapshotResult,
     WorkPlanSubdirectionOption,
     WorkPlanSummary,
 )
@@ -54,7 +48,6 @@ from app.services.work_plan_metrics import (
     ActivityMetrics,
     ProjectMetrics,
     compute_all,
-    snapshot_values,
     summarize,
 )
 
@@ -442,7 +435,6 @@ def get_work_plan_permissions(
         can_validate=_can_validate_work_plan(current_user),
         can_delete=_can_delete_work_plan(current_user),
         can_manage_categories=_can_manage_categories(current_user),
-        can_snapshot=_can_edit_work_plan(current_user),
         scope="global" if has_permission(current_user, "viewGlobalDashboard") else "readonly",
     )
 
@@ -1086,180 +1078,3 @@ def delete_activity(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Actividad no encontrada.")
     db.delete(activity)
     db.commit()
-
-
-# ---------------------------------------------------------------- snapshots
-@router.get("/snapshots", response_model=List[WorkPlanSnapshotPeriod])
-def list_snapshots(
-    plan_year: Optional[int] = Query(default=None, ge=2000, le=2100),
-    plan_month: Optional[int] = Query(default=None, ge=1, le=12),
-    plan_type: Optional[PlanType] = Query(default=None),
-    db: Session = Depends(get_db),
-    _current_user: User = Depends(get_current_user),
-) -> List[WorkPlanSnapshotPeriod]:
-    stmt = (
-        select(WorkPlanSnapshot, WorkPlanProject.plan_type)
-        .join(WorkPlanActivity, WorkPlanSnapshot.activity_id == WorkPlanActivity.id)
-        .join(WorkPlanProject, WorkPlanActivity.project_id == WorkPlanProject.id)
-    )
-    if plan_year is not None:
-        stmt = stmt.where(WorkPlanSnapshot.snapshot_year == plan_year)
-    if plan_month is not None:
-        stmt = stmt.where(WorkPlanSnapshot.snapshot_month == plan_month)
-    if plan_type is not None:
-        stmt = stmt.where(WorkPlanProject.plan_type == plan_type)
-
-    rows = db.execute(stmt).all()
-    grouped: Dict[Tuple[int, int, str], dict] = {}
-    for snap, ptype in rows:
-        key = (snap.snapshot_year, snap.snapshot_month, ptype)
-        bucket = grouped.setdefault(
-            key,
-            {
-                "activities": 0,
-                "projected": 0.0,
-                "effective": 0.0,
-                "with_validation": 0,
-                "without_validation": 0,
-                "created_at": snap.created_at,
-            },
-        )
-        bucket["activities"] += 1
-        bucket["projected"] += float(snap.projected_progress or 0.0)
-        bucket["effective"] += float(snap.effective_progress or 0.0)
-        if (snap.validation_status or "").strip():
-            bucket["with_validation"] += 1
-        else:
-            bucket["without_validation"] += 1
-        if snap.created_at and (
-            bucket["created_at"] is None or snap.created_at > bucket["created_at"]
-        ):
-            bucket["created_at"] = snap.created_at
-
-    return [
-        WorkPlanSnapshotPeriod(
-            snapshot_year=y,
-            snapshot_month=m,
-            plan_type=ptype,
-            activities=b["activities"],
-            projected_progress=round(b["projected"], 6),
-            effective_progress=round(b["effective"], 6),
-            with_validation=b["with_validation"],
-            without_validation=b["without_validation"],
-            created_at=b["created_at"],
-        )
-        for (y, m, ptype), b in sorted(
-            grouped.items(), key=lambda kv: (-kv[0][0], -kv[0][1], kv[0][2])
-        )
-    ]
-
-
-@router.get("/snapshots/entries", response_model=List[WorkPlanSnapshotRead])
-def list_snapshot_entries(
-    plan_year: Optional[int] = Query(default=None, ge=2000, le=2100),
-    plan_month: Optional[int] = Query(default=None, ge=1, le=12),
-    plan_type: Optional[PlanType] = Query(default=None),
-    activity_id: Optional[int] = Query(default=None),
-    db: Session = Depends(get_db),
-    _current_user: User = Depends(get_current_user),
-) -> List[WorkPlanSnapshotRead]:
-    stmt = (
-        select(WorkPlanSnapshot)
-        .join(WorkPlanActivity, WorkPlanSnapshot.activity_id == WorkPlanActivity.id)
-        .join(WorkPlanProject, WorkPlanActivity.project_id == WorkPlanProject.id)
-    )
-    if plan_year is not None:
-        stmt = stmt.where(WorkPlanSnapshot.snapshot_year == plan_year)
-    if plan_month is not None:
-        stmt = stmt.where(WorkPlanSnapshot.snapshot_month == plan_month)
-    if plan_type is not None:
-        stmt = stmt.where(WorkPlanProject.plan_type == plan_type)
-    if activity_id is not None:
-        stmt = stmt.where(WorkPlanSnapshot.activity_id == activity_id)
-
-    stmt = stmt.order_by(
-        WorkPlanSnapshot.snapshot_year.desc(),
-        WorkPlanSnapshot.snapshot_month.desc(),
-        WorkPlanSnapshot.activity_id.asc(),
-    )
-    return [WorkPlanSnapshotRead.model_validate(s) for s in db.scalars(stmt).all()]
-
-
-@router.post("/snapshots", response_model=WorkPlanSnapshotResult, status_code=status.HTTP_201_CREATED)
-def create_or_update_snapshot(
-    payload: WorkPlanSnapshotCreate,
-    db: Session = Depends(get_db),
-    _editor: User = Depends(_require_work_plan_editor),
-) -> WorkPlanSnapshotResult:
-    all_projects = _load_plan_projects(db, plan_year=payload.plan_year, plan_type=payload.plan_type)
-    if not all_projects:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="No existen proyectos para el año y tipo de plan seleccionados.",
-        )
-
-    ref_day = date.today()
-    all_metrics = compute_all(all_projects, ref_day)
-    pairs = snapshot_values(all_projects, all_metrics)
-    activity_ids = [act.id for act, _ in pairs]
-
-    existing_map: Dict[int, WorkPlanSnapshot] = {}
-    if activity_ids:
-        existing_rows = db.scalars(
-            select(WorkPlanSnapshot).where(
-                WorkPlanSnapshot.activity_id.in_(activity_ids),
-                WorkPlanSnapshot.snapshot_year == payload.plan_year,
-                WorkPlanSnapshot.snapshot_month == payload.plan_month,
-            )
-        ).all()
-        existing_map = {row.activity_id: row for row in existing_rows}
-
-    inserted = 0
-    updated = 0
-    now_ts = datetime.now()
-    by_type_totals: Dict[str, List[float]] = defaultdict(lambda: [0.0, 0.0])
-
-    for act, am in pairs:
-        proj_val = round(float(am.projected_progress or 0.0), 6)
-        eff_val = round(float(am.effective_progress or 0.0), 6)
-        st = act.validation_status
-        ptype = act.project.plan_type if act.project else (payload.plan_type or "plan_trabajo")
-        by_type_totals[ptype][0] += proj_val
-        by_type_totals[ptype][1] += eff_val
-
-        existing = existing_map.get(act.id)
-        if existing is not None:
-            existing.projected_progress = proj_val
-            existing.effective_progress = eff_val
-            existing.validation_status = st
-            existing.created_at = now_ts
-            updated += 1
-        else:
-            db.add(
-                WorkPlanSnapshot(
-                    activity_id=act.id,
-                    snapshot_year=payload.plan_year,
-                    snapshot_month=payload.plan_month,
-                    projected_progress=proj_val,
-                    effective_progress=eff_val,
-                    validation_status=st,
-                    created_at=now_ts,
-                )
-            )
-            inserted += 1
-
-    db.commit()
-
-    n_types = max(len(by_type_totals), 1)
-    total_proj = sum(v[0] for v in by_type_totals.values()) / n_types
-    total_eff = sum(v[1] for v in by_type_totals.values()) / n_types
-
-    return WorkPlanSnapshotResult(
-        snapshot_year=payload.plan_year,
-        snapshot_month=payload.plan_month,
-        plan_type=payload.plan_type,
-        inserted=inserted,
-        updated=updated,
-        projected_progress=round(total_proj, 6),
-        effective_progress=round(total_eff, 6),
-    )
