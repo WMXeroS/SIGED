@@ -3,6 +3,7 @@ import { Lock, Plus, Trash2, X } from 'lucide-react';
 import type { UserOption } from '../../types/siged';
 import type {
   AssignmentType,
+  PlanType,
   WorkPlanActivity,
   WorkPlanActivityCreatePayload,
   WorkPlanActivityUpdatePayload,
@@ -11,6 +12,7 @@ import type {
 
 interface WorkPlanActivityModalProps {
   open: boolean;
+  planType: PlanType;
   activity: WorkPlanActivity | null;
   defaultProjectId: number | null;
   projects: WorkPlanProject[];
@@ -50,6 +52,7 @@ const strToOptInt = (raw: string): number | null => {
 
 export const WorkPlanActivityModal: React.FC<WorkPlanActivityModalProps> = ({
   open,
+  planType,
   activity,
   defaultProjectId,
   projects,
@@ -378,15 +381,18 @@ export const WorkPlanActivityModal: React.FC<WorkPlanActivityModalProps> = ({
                 className="font-num w-full rounded-lg border border-[#E2E8F0] px-2 py-1.5 focus:border-[#002060] focus:outline-none"
               />
             </div>
-            <div>
-              <label className="mb-1 block font-semibold text-slate-700">Fecha Corte</label>
-              <input
-                type="date"
-                value={cutoffDate}
-                onChange={(e) => setCutoffDate(e.target.value)}
-                className="font-num w-full rounded-lg border border-[#E2E8F0] px-2 py-1.5 focus:border-[#002060] focus:outline-none"
-              />
-            </div>
+            {/* Fecha de corte oculta temporalmente en Levantamiento */}
+            {planType !== 'levantamiento' && (
+              <div>
+                <label className="mb-1 block font-semibold text-slate-700">Fecha Corte</label>
+                <input
+                  type="date"
+                  value={cutoffDate}
+                  onChange={(e) => setCutoffDate(e.target.value)}
+                  className="font-num w-full rounded-lg border border-[#E2E8F0] px-2 py-1.5 focus:border-[#002060] focus:outline-none"
+                />
+              </div>
+            )}
           </div>
 
           {/* Porcentajes y avances reales */}
@@ -599,7 +605,7 @@ export const WorkPlanActivityModal: React.FC<WorkPlanActivityModalProps> = ({
 
           {/* Asignaciones múltiples */}
           <div className="rounded-lg border border-[#E2E8F0] p-3">
-            <div className="mb-2 flex items-center justify-between">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <span className="font-bold text-[#002060]">
                 Asignaciones ({assignments.length})
               </span>
@@ -633,6 +639,11 @@ export const WorkPlanActivityModal: React.FC<WorkPlanActivityModalProps> = ({
                     >
                       <option value="responsable">Responsable</option>
                       <option value="coordinador">Coordinador</option>
+                      {/* responsable_corte (AJ) deshabilitado temporalmente en Levantamiento;
+                          se muestra solo si un registro previo ya lo tuviera asignado */}
+                      {row.assignment_type === 'responsable_corte' && (
+                        <option value="responsable_corte">Responsable Corte (AJ)</option>
+                      )}
                       <option value="subdireccion">Subdirección</option>
                     </select>
 

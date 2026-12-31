@@ -61,6 +61,7 @@ from app.services.work_plan_metrics import (
 router = APIRouter(prefix="/api/work-plan", tags=["Plan de Trabajo 2026"])
 
 EMPTY_FILTER_TOKEN = "__empty__"
+PERSON_ASSIGNMENT_TYPES = ("responsable", "coordinador", "responsable_corte")
 
 
 # --------------------------------------------------------------- utilidades
@@ -169,6 +170,7 @@ def _filter_projects_and_activities(
     category_ids: Optional[Set[int]] = None,
     validation_status: Optional[str] = None,
     responsible: Optional[str] = None,
+    user_id: Optional[int] = None,
     search: Optional[str] = None,
 ) -> Tuple[List[WorkPlanProject], Set[int]]:
     sub_raw = (subdirection or "").strip()
@@ -186,7 +188,13 @@ def _filter_projects_and_activities(
 
     search_clean = _norm_text(search)
     has_activity_filter = bool(
-        sub_filter_empty or sub_clean or val_filter_empty or val_clean or resp_clean or search_clean
+        sub_filter_empty
+        or sub_clean
+        or val_filter_empty
+        or val_clean
+        or resp_clean
+        or user_id is not None
+        or search_clean
     )
 
     matched_projects: List[WorkPlanProject] = []
@@ -215,12 +223,20 @@ def _filter_projects_and_activities(
             if val_clean and act_val_norm != val_clean:
                 continue
 
+            person_asgs = [
+                asg for asg in a.assignments if asg.assignment_type in PERSON_ASSIGNMENT_TYPES
+            ]
+
+            if user_id is not None:
+                if not any(asg.user_id == user_id for asg in person_asgs):
+                    continue
+
             if resp_clean:
                 asg_match = any(
                     (resp_user_id is not None and asg.user_id == resp_user_id)
                     or (resp_clean in _norm_text(asg.person_name))
                     or (asg.user and resp_clean in _norm_text(asg.user.full_name))
-                    for asg in a.assignments
+                    for asg in person_asgs
                 )
                 if not asg_match:
                     continue
@@ -494,7 +510,7 @@ def list_responsibles(
 
     grouped: Dict[str, dict] = {}
     for asg in db.scalars(stmt).all():
-        if asg.assignment_type == "subdireccion":
+        if asg.assignment_type not in PERSON_ASSIGNMENT_TYPES:
             continue
         key = _norm_text(asg.person_name)
         if not key:
@@ -535,6 +551,7 @@ def get_work_plan_summary(
     category_id: Optional[int] = Query(default=None),
     validation_status: Optional[str] = Query(default=None),
     responsible: Optional[str] = Query(default=None),
+    user_id: Optional[int] = Query(default=None),
     search: Optional[str] = Query(default=None),
     as_of: Optional[date] = Query(default=None),
     db: Session = Depends(get_db),
@@ -551,6 +568,7 @@ def get_work_plan_summary(
         category_ids=category_ids,
         validation_status=validation_status,
         responsible=responsible,
+        user_id=user_id,
         search=search,
     )
 
@@ -791,6 +809,7 @@ def list_projects(
     category_id: Optional[int] = Query(default=None),
     validation_status: Optional[str] = Query(default=None),
     responsible: Optional[str] = Query(default=None),
+    user_id: Optional[int] = Query(default=None),
     search: Optional[str] = Query(default=None),
     as_of: Optional[date] = Query(default=None),
     db: Session = Depends(get_db),
@@ -807,6 +826,7 @@ def list_projects(
         category_ids=category_ids,
         validation_status=validation_status,
         responsible=responsible,
+        user_id=user_id,
         search=search,
     )
 

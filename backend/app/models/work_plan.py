@@ -22,7 +22,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.core.database import Base
 
 PLAN_TYPES = ("plan_trabajo", "levantamiento", "plan_accion")
-ASSIGNMENT_TYPES = ("responsable", "coordinador", "subdireccion")
+ASSIGNMENT_TYPES = ("responsable", "coordinador", "subdireccion", "responsable_corte")
 
 
 def _now() -> datetime:

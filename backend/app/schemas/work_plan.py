@@ -10,7 +10,7 @@ from typing import List, Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 PlanType = Literal["plan_trabajo", "levantamiento", "plan_accion"]
-AssignmentType = Literal["responsable", "coordinador", "subdireccion"]
+AssignmentType = Literal["responsable", "coordinador", "subdireccion", "responsable_corte"]
 
 
 # ----------------------------------------------------------------- Categorías

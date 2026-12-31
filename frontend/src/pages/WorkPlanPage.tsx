@@ -18,6 +18,7 @@ import {
   Target,
   Trash2,
   TrendingUp,
+  Users,
 } from 'lucide-react';
 import { sigedApi } from '../api/client';
 import { WorkPlanActivityModal } from '../components/workplan/WorkPlanActivityModal';
@@ -94,6 +95,7 @@ export const WorkPlanPage: React.FC<WorkPlanPageProps> = ({ userOptions, onNotif
   const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [viewMode, setViewMode] = useState<WorkPlanViewMode>('split');
+  const [showPlanTrabajoResponsibles, setShowPlanTrabajoResponsibles] = useState(false);
 
   // Datos reales desde la API
   const [permissions, setPermissions] = useState<WorkPlanPermissions>({
@@ -376,28 +378,40 @@ export const WorkPlanPage: React.FC<WorkPlanPageProps> = ({ userOptions, onNotif
     );
   };
 
-  const renderAssignments = (act: WorkPlanActivity, types: ('responsable' | 'coordinador')[]) => {
+  const renderAssignments = (
+    act: WorkPlanActivity,
+    types: ('responsable' | 'coordinador' | 'responsable_corte')[],
+  ) => {
     const items = act.assignments.filter((a) =>
-      types.includes(a.assignment_type as 'responsable' | 'coordinador'),
+      types.includes(a.assignment_type as 'responsable' | 'coordinador' | 'responsable_corte'),
     );
     if (items.length === 0) {
       return <span className="text-[11px] text-slate-400">—</span>;
     }
     return (
       <div className="flex flex-wrap gap-1">
-        {items.map((a, i) => (
-          <span
-            key={`${a.assignment_type}-${a.id ?? i}`}
-            title={a.role_title ? `${a.assignment_type} — ${a.role_title}` : a.assignment_type}
-            className={
-              a.assignment_type === 'responsable'
-                ? 'inline-flex items-center rounded-md bg-[#EEF2F9] px-1.5 py-0.5 text-[10px] font-semibold text-[#002060] ring-1 ring-blue-200/70'
-                : 'inline-flex items-center rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 ring-1 ring-slate-200'
-            }
-          >
-            {a.assignment_type === 'coordinador' ? `Coord: ${a.person_name}` : a.person_name}
-          </span>
-        ))}
+        {items.map((a, i) => {
+          const isCoord = a.assignment_type === 'coordinador';
+          const labelType =
+            a.assignment_type === 'responsable_corte'
+              ? 'Responsable corte (AJ)'
+              : isCoord
+                ? 'Coordinador'
+                : 'Responsable';
+          return (
+            <span
+              key={`${a.assignment_type}-${a.id ?? i}`}
+              title={a.role_title ? `${labelType} — ${a.role_title}` : labelType}
+              className={
+                !isCoord
+                  ? 'inline-flex items-center rounded-md bg-[#EEF2F9] px-1.5 py-0.5 text-[10px] font-semibold text-[#002060] ring-1 ring-blue-200/70'
+                  : 'inline-flex items-center rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 ring-1 ring-slate-200'
+              }
+            >
+              {isCoord ? `Coord: ${a.person_name}` : a.person_name}
+            </span>
+          );
+        })}
       </div>
     );
   };
@@ -418,8 +432,9 @@ export const WorkPlanPage: React.FC<WorkPlanPageProps> = ({ userOptions, onNotif
     return map;
   }, [categories]);
 
-  const showMatrix = viewMode === 'split' || viewMode === 'matrix';
-  const showGantt = viewMode === 'split' || viewMode === 'gantt';
+  const hasGantt = planType !== 'levantamiento';
+  const showMatrix = !hasGantt || viewMode === 'split' || viewMode === 'matrix';
+  const showGantt = hasGantt && (viewMode === 'split' || viewMode === 'gantt');
   const showActionsCol = permissions.can_edit || permissions.can_delete;
 
   const projVal = summary?.projected_progress ?? null;
@@ -492,29 +507,31 @@ export const WorkPlanPage: React.FC<WorkPlanPageProps> = ({ userOptions, onNotif
             ))}
           </div>
 
-          <div className="inline-flex rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-0.5 text-xs font-semibold">
-            {(
-              [
-                { id: 'split', label: 'Tabla + Gantt', icon: <Columns2 className="h-3.5 w-3.5" /> },
-                { id: 'matrix', label: 'Solo Matriz', icon: <Table2 className="h-3.5 w-3.5" /> },
-                { id: 'gantt', label: 'Solo Cronograma', icon: <GanttChart className="h-3.5 w-3.5" /> },
-              ] as { id: WorkPlanViewMode; label: string; icon: React.ReactNode }[]
-            ).map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => setViewMode(opt.id)}
-                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 transition ${
-                  viewMode === opt.id
-                    ? 'bg-white text-[#002060] shadow-2xs ring-1 ring-[#E2E8F0]'
-                    : 'text-slate-600 hover:text-[#002060]'
-                }`}
-              >
-                {opt.icon}
-                <span>{opt.label}</span>
-              </button>
-            ))}
-          </div>
+          {hasGantt && (
+            <div className="inline-flex rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-0.5 text-xs font-semibold">
+              {(
+                [
+                  { id: 'split', label: 'Tabla + Gantt', icon: <Columns2 className="h-3.5 w-3.5" /> },
+                  { id: 'matrix', label: 'Solo Matriz', icon: <Table2 className="h-3.5 w-3.5" /> },
+                  { id: 'gantt', label: 'Solo Cronograma', icon: <GanttChart className="h-3.5 w-3.5" /> },
+                ] as { id: WorkPlanViewMode; label: string; icon: React.ReactNode }[]
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setViewMode(opt.id)}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 transition ${
+                    viewMode === opt.id
+                      ? 'bg-white text-[#002060] shadow-2xs ring-1 ring-[#E2E8F0]'
+                      : 'text-slate-600 hover:text-[#002060]'
+                  }`}
+                >
+                  {opt.icon}
+                  <span>{opt.label}</span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Filtros compactos basados únicamente en valores reales */}
@@ -571,22 +588,20 @@ export const WorkPlanPage: React.FC<WorkPlanPageProps> = ({ userOptions, onNotif
             <option value={EMPTY_FILTER_TOKEN}>Sin validación (—)</option>
           </select>
 
-          {/* Responsable (solo en etapas con columna visible de responsables) */}
-          {planType !== 'plan_trabajo' && (
-            <select
-              value={responsible}
-              onChange={(e) => setResponsible(e.target.value)}
-              className="max-w-[200px] rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-xs text-slate-700 focus:border-[#002060] focus:outline-none"
-              aria-label="Filtrar por responsable"
-            >
-              <option value="">Responsable: Todos</option>
-              {responsibles.map((r) => (
-                <option key={r.person_name} value={r.person_name}>
-                  {r.person_name} ({r.activity_count})
-                </option>
-              ))}
-            </select>
-          )}
+          {/* Responsable (Y/Z en Plan de Trabajo, AJ/Y/Z en Levantamiento, R/S en Plan de Acción) */}
+          <select
+            value={responsible}
+            onChange={(e) => setResponsible(e.target.value)}
+            className="max-w-[210px] rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-xs text-slate-700 focus:border-[#002060] focus:outline-none"
+            aria-label="Filtrar por responsable"
+          >
+            <option value="">Responsable: Todos</option>
+            {responsibles.map((r) => (
+              <option key={r.person_name} value={r.person_name}>
+                {r.person_name} ({r.activity_count})
+              </option>
+            ))}
+          </select>
 
           {/* Buscador */}
           <div className="relative min-w-[200px] flex-1">
@@ -775,6 +790,21 @@ export const WorkPlanPage: React.FC<WorkPlanPageProps> = ({ userOptions, onNotif
                     {projects.length} proyectos ·{' '}
                     {projects.reduce((s, p) => s + p.activities.length, 0)} actividades
                   </span>
+                  {planType === 'plan_trabajo' && (
+                    <button
+                      type="button"
+                      onClick={() => setShowPlanTrabajoResponsibles((v) => !v)}
+                      className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-semibold transition ${
+                        showPlanTrabajoResponsibles
+                          ? 'border-[#002060] bg-[#EEF2F9] text-[#002060]'
+                          : 'border-[#E2E8F0] bg-white text-slate-600 hover:text-[#002060]'
+                      }`}
+                      title="Mostrar u ocultar columnas Y/Z de responsables y coordinadores"
+                    >
+                      <Users className="h-3 w-3" />
+                      <span>Mostrar responsables</span>
+                    </button>
+                  )}
                   {projects.length > 0 && (
                     <button
                       type="button"
@@ -829,14 +859,14 @@ export const WorkPlanPage: React.FC<WorkPlanPageProps> = ({ userOptions, onNotif
                         )}
 
                         {planType === 'levantamiento' && (
-                          <>
-                            <th className="min-w-[150px] px-2.5 py-2.5">Responsables</th>
-                            <th className="w-24 px-2.5 py-2.5 text-center">Fecha Corte</th>
-                          </>
+                          <th className="min-w-[160px] px-2.5 py-2.5">Responsables</th>
                         )}
 
                         {planType === 'plan_trabajo' && (
                           <>
+                            {showPlanTrabajoResponsibles && (
+                              <th className="min-w-[155px] px-2.5 py-2.5">Responsables / Coord.</th>
+                            )}
                             <th className="w-24 px-2.5 py-2.5 text-center">Validación / Mes</th>
                             <th className="w-28 px-2.5 py-2.5 text-right">Av. Proy. / Efec.</th>
                           </>
@@ -855,8 +885,10 @@ export const WorkPlanPage: React.FC<WorkPlanPageProps> = ({ userOptions, onNotif
                           planType === 'plan_accion'
                             ? 10
                             : planType === 'levantamiento'
-                              ? 8
-                              : 8;
+                              ? 7
+                              : showPlanTrabajoResponsibles
+                                ? 9
+                                : 8;
                         const colSpan = baseCols + (showActionsCol ? 1 : 0);
 
                         return (
@@ -1109,21 +1141,21 @@ export const WorkPlanPage: React.FC<WorkPlanPageProps> = ({ userOptions, onNotif
                                               </>
                                             )}
 
-                                            {/* Columnas específicas Levantamiento */}
+                                            {/* Columnas específicas Levantamiento (responsable Y en tabla; fecha corte oculta por ahora) */}
                                             {planType === 'levantamiento' && (
-                                              <>
-                                                <td className="px-2.5 py-2 align-top">
-                                                  {renderAssignments(act, ['responsable'])}
-                                                </td>
-                                                <td className="font-num px-2.5 py-2 text-center align-top text-[10px] text-[#002060] font-semibold whitespace-nowrap">
-                                                  {fmtDateOpt(act.cutoff_date)}
-                                                </td>
-                                              </>
+                                              <td className="px-2.5 py-2 align-top">
+                                                {renderAssignments(act, ['responsable'])}
+                                              </td>
                                             )}
 
-                                            {/* Columnas específicas Plan de Trabajo (sin responsables ocultos) */}
+                                            {/* Columnas específicas Plan de Trabajo */}
                                             {planType === 'plan_trabajo' && (
                                               <>
+                                                {showPlanTrabajoResponsibles && (
+                                                  <td className="px-2.5 py-2 align-top">
+                                                    {renderAssignments(act, ['responsable', 'coordinador'])}
+                                                  </td>
+                                                )}
                                                 <td className="px-2.5 py-2 text-center align-top space-y-1">
                                                   <div>{renderValidation(act.validation_status)}</div>
                                                   <div className="font-num text-[10px] text-slate-400">
@@ -1218,6 +1250,7 @@ export const WorkPlanPage: React.FC<WorkPlanPageProps> = ({ userOptions, onNotif
 
       <WorkPlanActivityModal
         open={activityModalOpen}
+        planType={planType}
         activity={editingActivity}
         defaultProjectId={activityDefaultProjectId}
         projects={projects}

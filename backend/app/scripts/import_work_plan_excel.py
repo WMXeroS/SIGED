@@ -312,6 +312,21 @@ class UserMatcher:
         return None
 
 
+# Columnas ocultas permitidas explícitamente por etapa (W, X, Y, Z)
+ALLOWED_HIDDEN_COLS_BY_PLAN: Dict[str, set[str]] = {
+    "plan_trabajo": {"W", "X", "Y", "Z"},
+    "levantamiento": {"W", "X", "Y", "Z"},
+    "plan_accion": set(),
+}
+
+# Columnas ignoradas explícitamente por etapa (totales redundantes y cierre 2025)
+IGNORED_COLS_BY_PLAN: Dict[str, set[str]] = {
+    "plan_trabajo": {"V", "AA", "AB", "AC", "AD", "AE", "AF", "AG"},
+    "levantamiento": {"T", "V", "AA", "AB", "AC", "AD", "AE", "AF", "AG"},
+    "plan_accion": set(),
+}
+
+
 # -------------------------------------------- detección dinámica de columnas
 def get_hidden_columns(ws: Worksheet) -> set[str]:
     """
@@ -327,6 +342,18 @@ def get_hidden_columns(ws: Worksheet) -> set[str]:
             elif isinstance(col_key, str) and col_key.isalpha():
                 hidden_cols.add(col_key.upper())
     return hidden_cols
+
+
+def get_skipped_columns(ws: Worksheet, plan_type: str) -> set[str]:
+    """
+    Combina columnas ocultas con la lista blanca/negra explícita por etapa:
+    - Permite W, X, Y, Z aunque estén ocultas en `plan_trabajo` y `levantamiento`.
+    - Ignora explícitamente V, AA..AG (y T en `levantamiento`), más cualquier otra oculta.
+    """
+    hidden = get_hidden_columns(ws)
+    allowed_hidden = ALLOWED_HIDDEN_COLS_BY_PLAN.get(plan_type, set())
+    explicit_ignored = IGNORED_COLS_BY_PLAN.get(plan_type, set())
+    return (hidden - allowed_hidden) | explicit_ignored
 
 
 @dataclass
@@ -411,7 +438,7 @@ def match_header_field(norm_text: str) -> Optional[str]:
 
 
 def detect_headers(ws: Worksheet, plan_type: str) -> HeaderMap:
-    hidden_cols = get_hidden_columns(ws)
+    skipped_cols = get_skipped_columns(ws, plan_type)
     max_scan_col = min(ws.max_column, 60)
     best_row: Optional[int] = None
     best_cols: Dict[str, int] = {}
@@ -419,7 +446,7 @@ def detect_headers(ws: Worksheet, plan_type: str) -> HeaderMap:
     for r in range(1, min(ws.max_row, 20) + 1):
         found: Dict[str, int] = {}
         for c in range(1, max_scan_col + 1):
-            if get_column_letter(c) in hidden_cols:
+            if get_column_letter(c) in skipped_cols:
                 continue
             raw = ws.cell(r, c).value
             if raw is None:
@@ -449,30 +476,31 @@ def detect_headers(ws: Worksheet, plan_type: str) -> HeaderMap:
 
     if "executed_pct_2026" in best_cols:
         exec_col = best_cols["executed_pct_2026"]
-        # Columna visible sin encabezado inmediatamente después de PORCENTAJE EJECUTADO 2026
+        # Columna sin encabezado inmediatamente después de PORCENTAJE EJECUTADO 2026
         if (
             exec_col + 1 <= ws.max_column
-            and get_column_letter(exec_col + 1) not in hidden_cols
+            and get_column_letter(exec_col + 1) not in skipped_cols
             and ws.cell(best_row, exec_col + 1).value is None
         ):
             weighted_col = exec_col + 1
             max_data_col = max(max_data_col, weighted_col)
-        # En «Levantamiento Plan Trabajo 2026», las 3 columnas visibles sin encabezado van a
-        # weighted_executed_pct, responsable (AJ) y cutoff_date (AK)
-        if plan_type == "levantamiento":
-            if exec_col + 2 <= ws.max_column and get_column_letter(exec_col + 2) not in hidden_cols:
-                extra_resp_col = exec_col + 2
-                max_data_col = max(max_data_col, extra_resp_col)
-            if exec_col + 3 <= ws.max_column and get_column_letter(exec_col + 3) not in hidden_cols:
-                cutoff_col = exec_col + 3
-                max_data_col = max(max_data_col, cutoff_col)
+        # En «Levantamiento Plan Trabajo 2026», las columnas sin encabezado AJ (responsable_corte)
+        # y AK (cutoff_date) se omiten por el momento; se conserva únicamente Y (responsable) y Z (coordinador).
+        # Para reactivarlas en el futuro:
+        # if plan_type == "levantamiento":
+        #     if exec_col + 2 <= ws.max_column and get_column_letter(exec_col + 2) not in skipped_cols:
+        #         extra_resp_col = exec_col + 2
+        #         max_data_col = max(max_data_col, extra_resp_col)
+        #     if exec_col + 3 <= ws.max_column and get_column_letter(exec_col + 3) not in skipped_cols:
+        #         cutoff_col = exec_col + 3
+        #         max_data_col = max(max_data_col, cutoff_col)
 
     # Factor numérico superior de la hoja (fila inmediatamente anterior al encabezado, ej. AH5)
     sheet_factor: Optional[float] = None
     if best_row > 1:
         upper_row = best_row - 1
         for c in range(1, max_data_col + 1):
-            if get_column_letter(c) in hidden_cols:
+            if get_column_letter(c) in skipped_cols:
                 continue
             val = ws.cell(upper_row, c).value
             if isinstance(val, (int, float)) and not isinstance(val, bool) and val == val:
@@ -483,7 +511,7 @@ def detect_headers(ws: Worksheet, plan_type: str) -> HeaderMap:
         header_row=best_row,
         cols=best_cols,
         max_data_col=max_data_col,
-        hidden_cols=hidden_cols,
+        hidden_cols=skipped_cols,
         weighted_executed_col=weighted_col,
         extra_responsible_col=extra_resp_col,
         cutoff_date_col=cutoff_col,
@@ -595,6 +623,7 @@ class ImportStats:
     projects_by_plan_type: Counter = field(default_factory=Counter)
     activities_by_plan_type: Counter = field(default_factory=Counter)
     activities_by_subdirection: Counter = field(default_factory=Counter)
+    assignments_by_type: Counter = field(default_factory=Counter)
 
 
 # ----------------------------------------------------------- parseo de hoja
@@ -796,9 +825,8 @@ def parse_sheet(
 
         if hmap.extra_responsible_col is not None:
             extra_names = split_multiline(ws.cell(r, hmap.extra_responsible_col).value)
-            default_role = resp_roles[0] if resp_roles else None
             for name in extra_names:
-                _add_assignment(name, default_role, "responsable")
+                _add_assignment(name, None, "responsable_corte")
 
         coord_roles = split_multiline(coordinator_role_raw)
         coord_names = split_multiline(merged.value(ws, r, cols["names_coordinador"])) if "names_coordinador" in cols else []
@@ -1047,6 +1075,7 @@ def persist_projects(
                     )
                 )
                 stats.assignments_total += 1
+                stats.assignments_by_type[asg.assignment_type] += 1
                 if asg.user_id is not None:
                     stats.assignments_linked += 1
                 elif asg.assignment_type != "subdireccion":
@@ -1120,6 +1149,9 @@ def print_report(
         f"Asignaciones   : {stats.assignments_total} total "
         f"(enlazadas a users: {stats.assignments_linked}, sin user_id: {stats.assignments_unlinked})"
     )
+    if stats.assignments_by_type:
+        by_t = ", ".join(f"{k}: {v}" for k, v in sorted(stats.assignments_by_type.items()))
+        print(f"  por tipo     : {by_t}")
     print(f"Filas omitidas : {stats.rows_skipped}")
     print("-" * 76)
     print("Actividades por dnri_subdirection (valores reales):")

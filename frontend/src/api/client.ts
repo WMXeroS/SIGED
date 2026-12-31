@@ -337,6 +337,9 @@ function buildWorkPlanQuery(params: WorkPlanQueryParams): string {
   if (params.responsible && params.responsible.trim()) {
     sp.set('responsible', params.responsible.trim());
   }
+  if (params.user_id) {
+    sp.set('user_id', String(params.user_id));
+  }
   if (params.search && params.search.trim()) {
     sp.set('search', params.search.trim());
   }

@@ -1,6 +1,6 @@
 export type PlanType = 'plan_trabajo' | 'levantamiento' | 'plan_accion';
 
-export type AssignmentType = 'responsable' | 'coordinador' | 'subdireccion';
+export type AssignmentType = 'responsable' | 'coordinador' | 'subdireccion' | 'responsable_corte';
 
 export type WorkPlanViewMode = 'split' | 'matrix' | 'gantt';
 
@@ -301,5 +301,6 @@ export interface WorkPlanQueryParams {
   category_id?: number | null;
   validation_status?: string;
   responsible?: string;
+  user_id?: number | null;
   search?: string;
 }
